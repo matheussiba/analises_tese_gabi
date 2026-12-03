@@ -1,0 +1,1044 @@
+---
+title: "Figuras do artigo (revisão)"
+author: "Gabriela Albuquerque"
+date: today
+format:
+  html:
+    embed-resources: true
+    fig-dpi: 96
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+# Same data cleaning as the slide deck: the setup chunk of ../slides-rs.qmd is
+# read and evaluated here, so both documents always use identical data.
+qmd_src <- readLines("../slides-rs.qmd", encoding = "UTF-8")
+setup_start <- which(qmd_src == "#| label: setup")[1]
+fences <- which(qmd_src == "```")
+setup_end <- fences[fences > setup_start][1]
+setup_code <- qmd_src[(setup_start + 1):(setup_end - 1)]
+setup_code <- setup_code[!startsWith(setup_code, "#|")]
+setup_code <- gsub('"../data/', '"../../data/', setup_code, fixed = TRUE)
+eval(parse(text = setup_code, encoding = "UTF-8"), envir = globalenv())
+
+OUT_DIR <- "."
+BASE <- 24
+
+theme_fig <- function(base_size = BASE) {
+  theme_classic(base_size = base_size, base_family = "sans") +
+    theme(
+      plot.title.position   = "plot",
+      plot.margin           = margin(8, 14, 8, 8),
+      axis.line             = element_line(color = "black", linewidth = 0.8),
+      axis.ticks            = element_line(color = "black", linewidth = 0.7),
+      axis.ticks.length     = unit(6, "pt"),
+      axis.text             = element_text(color = "black", size = rel(0.9)),
+      axis.title            = element_text(color = "black"),
+      axis.title.x          = element_text(margin = margin(t = 10)),
+      axis.title.y          = element_text(margin = margin(r = 10)),
+      legend.position       = "bottom",
+      legend.location       = "plot",
+      legend.title          = element_text(face = "bold", size = rel(0.9)),
+      legend.text           = element_text(size = rel(0.85)),
+      strip.background      = element_blank(),
+      strip.text            = element_text(face = "bold", color = "black",
+                                           size = rel(0.9), hjust = 0),
+      plot.tag              = element_text(face = "bold", size = rel(1.1),
+                                           color = ACCENT),
+      plot.caption          = element_text(face = "bold", size = rel(0.65),
+                                           color = ACCENT, hjust = 1,
+                                           margin = margin(t = 10)),
+      plot.caption.position = "plot"
+    )
+}
+theme_set(theme_fig())
+
+# ggplot text sizes are in mm; this converts from points.
+pt <- function(x) x / .pt
+
+save_fig <- function(p, name, width, height) {
+  ggsave(file.path(OUT_DIR, paste0(name, ".png")), p,
+         width = width, height = height, dpi = 600, bg = "white")
+  p
+}
+
+int_breaks <- function(by) function(lim) seq(0, floor(lim[2]), by = by)
+
+# ggplotify::as.ggplot() panels use theme_void(), so tag and caption sizes
+# must be set again for them to match the ggplot panels.
+theme_grob_panel <- theme(
+  plot.tag     = element_text(face = "bold", size = BASE * 1.1, color = ACCENT),
+  plot.caption = element_text(face = "bold", size = BASE * 0.8, hjust = 0.5,
+                              color = "#C04A2B", margin = margin(t = 6))
+)
+
+old_growth <- function(x) str_replace(x, "Old Growth Forests", "Old-growth forests")
+
+full_biome <- c(
+  "Trop. & Subtrop. Moist Broadleaf Forests" =
+    "Tropical and Subtropical Moist Broadleaf Forests",
+  "Trop. & Subtrop. Dry Broadleaf Forests" =
+    "Tropical and Subtropical Dry Broadleaf Forests",
+  "Trop. & Subtrop. Savannas & Shrublands" =
+    "Tropical and Subtropical Grasslands, Savannas and Shrublands",
+  "Trop. & Subtrop. Coniferous Forests" =
+    "Tropical and Subtropical Coniferous Forests"
+)
+pal_biome_full <- setNames(unname(pal_biome_short[names(full_biome)]),
+                           unname(full_biome))
+```
+
+# fig-1 — Study context
+
+```{r}
+#| label: fig-1
+#| fig-width: 12
+#| fig-height: 10.5
+
+eco <- tryCatch(
+  suppressWarnings(st_read(PATH_ECOREGIONS, quiet = TRUE)),
+  error = function(e) NULL
+)
+world <- map_data("world")
+STUDY_AREA <- "Tropical and subtropical biomes (study area)"
+
+df_map <- dados %>%
+  filter(!is.na(lat), !is.na(lon), !is.na(method)) %>%
+  mutate(method = factor(method, levels = names(pal_method)))
+
+p1a <- ggplot() +
+  geom_polygon(data = world, aes(long, lat, group = group),
+               fill = "grey97", color = NA) +
+  geom_sf(data = eco, aes(fill = STUDY_AREA), color = NA) +
+  geom_polygon(data = world, aes(long, lat, group = group),
+               fill = NA, color = "grey60", linewidth = 0.2) +
+  geom_point(data = df_map, aes(lon, lat), color = "white", size = 4.6) +
+  geom_point(data = df_map, aes(lon, lat, color = method), size = 3.3) +
+  scale_fill_manual(values = setNames("grey85", STUDY_AREA), name = NULL,
+                    guide = guide_legend(order = 2,
+                                         override.aes = list(color = NA))) +
+  scale_color_manual(values = pal_method, name = "Restoration method",
+                     drop = FALSE,
+                     guide = guide_legend(order = 1, nrow = 1,
+                                          title.position = "top",
+                                          title.hjust = 0.5,
+                                          override.aes = list(size = 6))) +
+  annotation_scale(location = "bl", width_hint = 0.18, style = "bar",
+                   text_cex = 1.25, line_width = 0.6,
+                   height = unit(0.22, "cm"),
+                   pad_x = unit(0.4, "cm"), pad_y = unit(0.4, "cm")) +
+  annotation_north_arrow(location = "tr", which_north = "true",
+                         height = unit(1.1, "cm"), width = unit(1.1, "cm"),
+                         pad_x = unit(0.3, "cm"), pad_y = unit(0.3, "cm"),
+                         style = north_arrow_minimal(line_width = 0.8,
+                                                     text_size = 14)) +
+  coord_sf(xlim = c(-115, 160), ylim = c(-40, 35), expand = FALSE,
+           default_crs = sf::st_crs(4326)) +
+  labs(tag = "(a)", x = NULL, y = NULL) +
+  theme(
+    axis.line        = element_blank(),
+    axis.ticks       = element_blank(),
+    axis.text        = element_blank(),
+    panel.grid.major = element_line(color = "grey85", linewidth = 0.25,
+                                    linetype = "dashed"),
+    panel.border     = element_rect(color = "grey20", fill = NA,
+                                    linewidth = 0.9)
+  )
+
+# --- (b) Top 10 countries with a broken x axis for Brazil -------------------
+method_stack_levels <- c("Naturally regenerating forests",
+                         "Restoration plantings", "Both")
+top_countries <- dados %>%
+  filter(!is_blank(country_clean), !is.na(method)) %>%
+  count(country_clean, sort = TRUE) %>%
+  slice_head(n = 10) %>%
+  pull(country_clean)
+
+df_cty <- dados %>%
+  filter(country_clean %in% top_countries, !is.na(method)) %>%
+  mutate(method  = factor(method, levels = method_stack_levels),
+         country = factor(country_clean, levels = rev(top_countries))) %>%
+  count(country, method) %>%
+  arrange(country, method) %>%
+  group_by(country) %>%
+  mutate(xmax = cumsum(n), xmin = xmax - n, n_tot = sum(n)) %>%
+  ungroup() %>%
+  mutate(y = as.integer(country))
+
+BRK_LO <- 12
+BRK_HI <- 26
+BRK_W  <- 1.6
+squash <- function(x) {
+  ifelse(x <= BRK_LO, x,
+         ifelse(x >= BRK_HI, x - (BRK_HI - BRK_LO) + BRK_W,
+                BRK_LO + (x - BRK_LO) * BRK_W / (BRK_HI - BRK_LO)))
+}
+x_lab_at <- c(0, 5, 10, 30, 35, 40)
+x_lab_at <- x_lab_at[x_lab_at <= BRK_LO | x_lab_at >= BRK_HI]
+x_max    <- squash(max(df_cty$n_tot) + 4)
+
+df_cty_tot <- df_cty %>% distinct(country, y, n_tot)
+y_brazil   <- df_cty_tot$y[df_cty_tot$country == top_countries[1]]
+gap_l <- squash(BRK_LO) + 0.15 * BRK_W
+gap_r <- squash(BRK_HI) - 0.15 * BRK_W
+y_axis <- 0.45
+slash  <- function(x0, y0, dx = 0.35, dy = 0.32) {
+  tibble(x = x0 - dx, xend = x0 + dx, y = y0 - dy, yend = y0 + dy)
+}
+df_slash <- bind_rows(
+  slash(gap_l, y_axis), slash(gap_r, y_axis),
+  slash(gap_l, y_brazil, dy = 0.5), slash(gap_r, y_brazil, dy = 0.5)
+)
+
+p1b <- ggplot(df_cty) +
+  geom_rect(aes(xmin = squash(xmin), xmax = squash(xmax),
+                ymin = y - 0.38, ymax = y + 0.38, fill = method),
+            color = "white", linewidth = 0.3, show.legend = FALSE) +
+  annotate("rect", xmin = gap_l, xmax = gap_r,
+           ymin = y_brazil - 0.5, ymax = y_brazil + 0.5, fill = "white") +
+  geom_text(data = df_cty_tot, aes(x = squash(n_tot) + 0.4, y = y,
+                                   label = n_tot),
+            hjust = 0, size = pt(19), color = "grey20") +
+  annotate("segment", x = 0, xend = gap_l, y = y_axis, yend = y_axis,
+           linewidth = 0.8) +
+  annotate("segment", x = gap_r, xend = x_max, y = y_axis, yend = y_axis,
+           linewidth = 0.8) +
+  geom_segment(data = df_slash, aes(x = x, xend = xend, y = y, yend = yend),
+               linewidth = 0.8) +
+  scale_fill_manual(values = pal_method, drop = FALSE, guide = "none") +
+  scale_x_continuous(breaks = squash(x_lab_at), labels = x_lab_at,
+                     expand = c(0, 0)) +
+  scale_y_continuous(breaks = df_cty_tot$y, labels = df_cty_tot$country,
+                     expand = c(0, 0)) +
+  coord_cartesian(xlim = c(0, x_max), ylim = c(y_axis, 10.6), clip = "off") +
+  labs(tag = "(b)", x = "Number of studies", y = NULL) +
+  theme(axis.line.x = element_blank())
+
+# --- (c) Plot-age histogram -------------------------------------------------
+age_breaks_c <- seq(0, 50, by = 5)
+df_ctx_age <- df_plot_ages %>%
+  filter(!is.na(age), !is.na(method)) %>%
+  mutate(method  = factor(method, levels = c("Naturally regenerating forests",
+                                             "Restoration plantings")),
+         age_bin = cut(pmin(age, 50), breaks = age_breaks_c,
+                       include.lowest = TRUE, right = TRUE))
+age_bin_mids <- tibble(
+  mid     = (age_breaks_c[-length(age_breaks_c)] + age_breaks_c[-1]) / 2,
+  age_bin = factor(levels(df_ctx_age$age_bin), levels = levels(df_ctx_age$age_bin))
+)
+df_age_stack <- df_ctx_age %>%
+  count(age_bin, method, name = "n", .drop = FALSE) %>%
+  left_join(age_bin_mids, by = "age_bin")
+df_age_tot <- df_ctx_age %>%
+  count(age_bin, name = "n_plots") %>%
+  left_join(age_bin_mids, by = "age_bin")
+
+p1c <- ggplot() +
+  geom_col(data = df_age_stack, aes(x = mid, y = n, fill = method),
+           width = 4.4, color = "white", linewidth = 0.2, show.legend = FALSE,
+           position = position_stack(reverse = TRUE)) +
+  geom_text(data = df_age_tot, aes(x = mid, y = n_plots, label = n_plots),
+            vjust = -0.35, size = pt(17), color = "grey20") +
+  scale_fill_manual(values = pal_method, drop = FALSE, guide = "none") +
+  scale_x_continuous(breaks = seq(0, 50, by = 10),
+                     labels = c(seq(0, 40, by = 10), "50+"),
+                     expand = expansion(mult = c(0.01, 0.02))) +
+  scale_y_continuous(name = "Number of plots",
+                     expand = expansion(mult = c(0, 0.14)),
+                     breaks = scales::pretty_breaks(4)) +
+  labs(tag = "(c)", x = "Restoration age (years)")
+
+n_age_over50 <- sum(df_ctx_age$age > 50)
+
+p_fig1 <- p1a + p1b + p1c +
+  plot_layout(design = "AA\nBC", heights = c(0.62, 1), widths = c(1, 1.15),
+              guides = "collect") +
+  plot_annotation(caption = sprintf(
+    "(a) n = %d geolocated  |  (b) top 10 countries (n = %d)  |  (c) n = %d plots from %d of %d studies%s",
+    nrow(df_map), sum(df_cty$n), nrow(df_ctx_age), n_distinct(df_ctx_age$id),
+    n_studies,
+    if (n_age_over50 > 0) sprintf(" (%d plots > 50 yr in 50+)", n_age_over50) else ""
+  )) &
+  theme(legend.position = "bottom", legend.box = "vertical",
+        legend.spacing.y = unit(4, "pt"),
+        legend.text = element_text(size = rel(0.8)),
+        plot.caption = element_text(face = "bold", size = rel(0.6),
+                                    color = ACCENT, hjust = 1))
+
+save_fig(p_fig1, "fig-1", 12, 10.5)
+```
+
+# fig-2 — Biomass method to equation origin
+
+```{r}
+#| label: fig-2
+#| fig-width: 13
+#| fig-height: 11
+
+FIG2_W <- 13
+FIG2_H <- 11
+LBL_PT <- 19
+
+A_labels <- c(
+  "Allometric equation from literature" =
+    "Allometric\nequation from\nliterature",
+  "Equation development through destructive harvesting" =
+    "Eq. development\nthrough destructive\nsampling",
+  "Allometric equations combined with destructive sampling for specific pools" =
+    "Allometric equations\ncombined with\ndestructive sampling",
+  "Assessed through wood volume" =
+    "Volume-based\nconversion",
+  "Destructive harvesting with proportional extrapolation" =
+    "Destructive sampling\nwith proportional\nextrapolation"
+)
+B_levels <- c("Old Growth Forests", "Naturally regenerating forests",
+              "Restoration plantings", "Multiple origins", "Not applicable")
+B_labels <- c(
+  "Old Growth Forests"             = "Old-growth\nforests",
+  "Naturally regenerating forests" = "Naturally\nregenerating\nforests",
+  "Restoration plantings"          = "Restoration\nplantings",
+  "Multiple origins"               = "Multiple\norigins",
+  "Not applicable"                 = "Not\napplicable"
+)
+
+A_order <- dados %>%
+  filter(!is.na(biomass_method), nzchar(as.character(biomass_method))) %>%
+  count(biomass_method, sort = TRUE) %>%
+  pull(biomass_method) %>%
+  as.character()
+missing_lab <- setdiff(A_order, names(A_labels))
+if (length(missing_lab)) {
+  A_labels <- c(A_labels, setNames(str_wrap(missing_lab, 18), missing_lab))
+}
+
+origin_relevant <- c(
+  "Allometric equation from literature",
+  "Allometric equations combined with destructive sampling for specific pools"
+)
+
+sankey_counts <- dados %>%
+  transmute(A = biomass_method, B = clean_origin(.data[[eq_origin_col]])) %>%
+  filter(!is.na(A), A %in% A_order) %>%
+  mutate(B = ifelse(A %in% origin_relevant, B, "Not applicable"),
+         B = ifelse(B %in% c("Not informed", "Other"), "Not applicable", B)) %>%
+  count(A, B, name = "freq") %>%
+  mutate(A = factor(A_labels[A], levels = A_labels[A_order]),
+         B = factor(B, levels = B_levels))
+
+pal_A <- setNames(unname(pal_biomass_method[A_order]), A_labels[A_order])
+pal_A[is.na(pal_A)] <- "grey60"
+total_n <- sum(sankey_counts$freq)
+
+smoothstep <- function(s) 3 * s^2 - 2 * s^3
+make_ribbon <- function(x0, x1, yA_bot, yA_top, yB_bot, yB_top, n = 80) {
+  xs   <- seq(x0, x1, length.out = n)
+  ease <- smoothstep((xs - x0) / (x1 - x0))
+  tibble(x = c(xs, rev(xs)),
+         y = c(yA_top + (yB_top - yA_top) * ease,
+               rev(yA_bot + (yB_bot - yA_bot) * ease)))
+}
+count_lines <- function(x) lengths(gregexpr("\n", x)) + 1
+
+# Labels keep their block's mid-height unless they would overlap the label
+# below (or the bottom of the plot); then they move up just enough.
+stack_labels_up <- function(mid, h, floor_y = 0) {
+  ord <- order(mid)
+  y <- mid[ord]; g <- h[ord]
+  y[1] <- max(y[1], floor_y + g[1] / 2)
+  if (length(y) > 1) for (i in 2:length(y)) {
+    y[i] <- max(y[i], y[i - 1] + (g[i - 1] + g[i]) / 2)
+  }
+  out <- numeric(length(y)); out[ord] <- y; out
+}
+
+A_tot <- sankey_counts %>%
+  group_by(A) %>% summarise(n = sum(freq), .groups = "drop") %>%
+  arrange(A) %>%
+  mutate(ymax = total_n - lag(cumsum(n), default = 0), ymin = ymax - n,
+         mid = (ymin + ymax) / 2, rank = row_number())
+B_tot <- sankey_counts %>%
+  group_by(B) %>% summarise(n = sum(freq), .groups = "drop") %>%
+  arrange(B) %>%
+  mutate(ymax = total_n - lag(cumsum(n), default = 0), ymin = ymax - n,
+         mid = (ymin + ymax) / 2, rank = row_number())
+
+flow_df <- sankey_counts %>%
+  filter(freq > 0) %>%
+  left_join(A_tot %>% select(A, rankA = rank), by = "A") %>%
+  left_join(B_tot %>% select(B, rankB = rank), by = "B") %>%
+  group_by(A) %>% arrange(rankB, .by_group = TRUE) %>%
+  mutate(yA_top    = A_tot$ymax[match(A[1], A_tot$A)] - lag(cumsum(freq), default = 0),
+         yA_bottom = yA_top - freq) %>%
+  ungroup() %>%
+  group_by(B) %>% arrange(rankA, .by_group = TRUE) %>%
+  mutate(yB_top    = B_tot$ymax[match(B[1], B_tot$B)] - lag(cumsum(freq), default = 0),
+         yB_bottom = yB_top - freq) %>%
+  ungroup()
+
+x0 <- 1.11; x1 <- 1.89
+ribbons <- purrr::pmap_dfr(
+  list(as.character(flow_df$A), flow_df$yA_bottom, flow_df$yA_top,
+       flow_df$yB_bottom, flow_df$yB_top, seq_len(nrow(flow_df))),
+  function(A, yAb, yAt, yBb, yBt, id) {
+    make_ribbon(x0, x1, yAb, yAt, yBb, yBt) %>% mutate(A = A, flow_id = id)
+  }
+)
+
+top_y  <- max(A_tot$ymax, B_tot$ymax)
+y_span <- top_y * 1.08
+line_h <- (LBL_PT * 0.92 / 72) / (FIG2_H - 1.2) * y_span * 1.05
+GAP    <- 0.03
+
+A_tot <- A_tot %>%
+  mutate(lbl    = paste0(A, "\n", n, " (", round(100 * n / total_n), "%)"),
+         need_h = count_lines(lbl) * line_h + line_h * 0.4,
+         lbl_y  = stack_labels_up(mid, need_h, floor_y = -line_h))
+B_tot <- B_tot %>%
+  mutate(lbl    = paste0(B_labels[as.character(B)], "\n", n, " (",
+                         round(100 * n / total_n), "%)"),
+         need_h = count_lines(lbl) * line_h + line_h * 0.4,
+         lbl_y  = stack_labels_up(mid, need_h, floor_y = -line_h))
+flow_lbl <- flow_df %>% mutate(mid_B = (yB_bottom + yB_top) / 2)
+
+p_fig2 <- ggplot() +
+  geom_polygon(data = ribbons, aes(x = x, y = y, group = flow_id, fill = A),
+               alpha = 0.62) +
+  geom_rect(data = A_tot, aes(xmin = 0.91, xmax = 1.09, ymin = ymin,
+                              ymax = ymax, fill = A),
+            color = "white", linewidth = 0.7) +
+  geom_rect(data = B_tot, aes(xmin = 1.91, xmax = 2.09, ymin = ymin,
+                              ymax = ymax),
+            fill = "grey90", color = "white", linewidth = 0.7) +
+  geom_text(data = filter(flow_lbl, freq >= 2),
+            aes(x = 1.91 + 0.02, y = mid_B, label = freq, color = A),
+            hjust = 0, size = pt(16), fontface = "bold", show.legend = FALSE) +
+  geom_segment(data = A_tot, aes(x = 0.91 - GAP, xend = 0.91, y = lbl_y,
+                                 yend = mid),
+               color = "grey55", linewidth = 0.4) +
+  geom_text(data = A_tot, aes(x = 0.91 - GAP, y = lbl_y, label = lbl),
+            hjust = 1, size = pt(LBL_PT), fontface = "bold",
+            lineheight = 0.92, color = "grey10") +
+  geom_segment(data = B_tot, aes(x = 2.09 + GAP, xend = 2.09, y = lbl_y,
+                                 yend = mid),
+               color = "grey55", linewidth = 0.4) +
+  geom_text(data = B_tot, aes(x = 2.09 + GAP, y = lbl_y, label = lbl),
+            hjust = 0, size = pt(LBL_PT), fontface = "bold",
+            lineheight = 0.92, color = "grey10") +
+  annotate("text", x = 1, y = top_y * 1.04, label = "BIOMASS METHOD",
+           fontface = "bold", size = pt(22), hjust = 0.5, color = "grey10") +
+  annotate("text", x = 2, y = top_y * 1.04, label = "EQUATION ORIGIN",
+           fontface = "bold", size = pt(22), hjust = 0.5, color = "grey10") +
+  scale_fill_manual(values = pal_A, guide = "none") +
+  scale_color_manual(values = pal_A, guide = "none") +
+  coord_cartesian(clip = "off", xlim = c(0.3, 2.62),
+                  ylim = c(0, top_y * 1.06), expand = FALSE) +
+  labs(caption = sprintf("n = %d of %d studies", total_n, n_studies)) +
+  theme_void(base_size = BASE) +
+  theme(plot.margin = margin(t = 10, r = 10, b = 10, l = 10),
+        plot.caption = element_text(face = "bold", size = rel(0.65),
+                                    color = ACCENT, hjust = 1,
+                                    margin = margin(t = 10)))
+
+save_fig(p_fig2, "fig-2", FIG2_W, FIG2_H)
+```
+
+# fig-3 — Most-used allometric equations
+
+```{r}
+#| label: fig-3
+#| fig-width: 12
+#| fig-height: 9
+
+canon_eq_ref <- function(x) {
+  s <- str_trim(coalesce(as.character(x), ""))
+  dplyr::case_when(
+    str_to_lower(s) == "lugo and frangi (1985)" ~ "Frangi and Lugo (1985)",
+    TRUE                                         ~ s
+  )
+}
+pub_model_methods <- c(
+  "Allometric equation from literature",
+  "Allometric equations combined with destructive sampling for specific pools"
+)
+eq_study_mentions <- dados %>%
+  filter(biomass_method %in% pub_model_methods) %>%
+  transmute(id, eq = str_split(coalesce(allometric_equation_reference_std, ""), ";")) %>%
+  tidyr::unnest_longer(eq) %>%
+  mutate(eq = canon_eq_ref(eq)) %>%
+  filter(nzchar(eq), !eq %in% c("Not reported", "Destructive method", "NA")) %>%
+  distinct(id, eq)
+
+df_ref_n <- eq_study_mentions %>%
+  group_by(eq) %>%
+  summarise(n = n_distinct(id), .groups = "drop")
+df_top10 <- df_ref_n %>% arrange(desc(n), desc(eq)) %>% slice_head(n = 10)
+
+eq_origin_lookup <- dados %>%
+  filter(biomass_method %in% pub_model_methods) %>%
+  transmute(eq = allometric_equation_reference_std,
+            origin = clean_origin(.data[[eq_origin_col]])) %>%
+  mutate(eq = str_split(eq, ";")) %>%
+  tidyr::unnest(eq) %>%
+  mutate(eq = canon_eq_ref(eq)) %>%
+  filter(nzchar(eq), !eq %in% c("Not reported", "Destructive method", "NA")) %>%
+  count(eq, origin, name = "n_origin") %>%
+  mutate(origin_pref = match(origin, c("Old Growth Forests",
+                                       "Naturally regenerating forests",
+                                       "Restoration plantings",
+                                       "Multiple origins", "Not informed",
+                                       "Other"))) %>%
+  arrange(eq, desc(n_origin), origin_pref) %>%
+  group_by(eq) %>%
+  slice_max(n_origin, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  transmute(eq, origin_lab = ifelse(
+    origin %in% c("Old Growth Forests", "Naturally regenerating forests",
+                  "Restoration plantings"), origin, NA_character_))
+
+origin_lab_overrides <- c(
+  "Hughes et al (1999)"         = "Naturally regenerating forests",
+  "Cairns et al (2003)"         = "Old Growth Forests",
+  "Weaver and Gillespie (1992)" = "Old Growth Forests",
+  "Sierra et al (2007)"         = "Naturally regenerating forests",
+  "Sampaio and Silva (2005)"    = "Naturally regenerating forests"
+)
+pal_origin_bar <- c(
+  "Old Growth Forests"             = COL_CONSERVED,
+  "Naturally regenerating forests" = COL_PASSIVE,
+  "Restoration plantings"          = COL_ACTIVE
+)
+
+df_top10 <- df_top10 %>%
+  left_join(eq_origin_lookup, by = "eq") %>%
+  mutate(origin_lab  = coalesce(origin_lab_overrides[eq], origin_lab),
+         origin_fill = factor(origin_lab, levels = names(pal_origin_bar))) %>%
+  filter(!is.na(origin_fill))
+
+df_other <- df_ref_n %>%
+  filter(!eq %in% df_top10$eq) %>%
+  left_join(eq_origin_lookup, by = "eq") %>%
+  mutate(origin_lab = coalesce(origin_lab_overrides[eq], origin_lab)) %>%
+  filter(!is.na(origin_lab), origin_lab %in% names(pal_origin_bar)) %>%
+  mutate(origin_fill = factor(origin_lab, levels = names(pal_origin_bar))) %>%
+  group_by(origin_fill) %>%
+  summarise(n = sum(n), .groups = "drop") %>%
+  mutate(eq = "Other allometric equations")
+
+eq_levels_top <- df_top10 %>% arrange(n, eq) %>% pull(eq)
+df_plot_top <- bind_rows(df_top10 %>% select(eq, n, origin_fill), df_other) %>%
+  mutate(eq = factor(eq, levels = c("Other allometric equations", eq_levels_top)))
+
+p_fig3 <- ggplot(df_plot_top, aes(x = n, y = eq, fill = origin_fill)) +
+  geom_col(width = 0.86, color = "white", linewidth = 0.3,
+           position = position_stack(reverse = TRUE)) +
+  scale_fill_manual(values = pal_origin_bar, labels = old_growth, name = NULL,
+                    drop = FALSE,
+                    guide = guide_legend(nrow = 1,
+                                         override.aes = list(color = NA))) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.04)),
+                     breaks = int_breaks(10)) +
+  labs(x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d distinct references (top 10 + other)",
+                         n_distinct(eq_study_mentions$eq)))
+
+save_fig(p_fig3, "fig-3", 12, 9)
+```
+
+# fig-4 — Variables used and plant inclusion criteria
+
+```{r}
+#| label: fig-4
+#| fig-width: 16
+#| fig-height: 7.5
+
+FIG4_W <- 16
+FIG4_H <- 7.5
+FIG4_WIDTHS <- c(1.05, 1.2)
+
+venn_list <- list(
+  "Height"         = dados$id[yn(dados[["height inclusion"]]) == "Y"],
+  "Diameter (DBH)" = dados$id[yn(dados[["DBH inclusion"]]) == "Y"],
+  "Wood density"   = dados$id[yn(dados[["wood density inclusion"]]) == "Y"]
+)
+
+# Visual-only inflation of the "Height"-only slice (real n = 1), exactly as in
+# the slide deck: the printed numbers are always the real counts.
+HEIGHT_VISUAL_TARGET <- 5
+height_only_real_ids <- setdiff(venn_list[["Height"]],
+                                union(venn_list[["Diameter (DBH)"]],
+                                      venn_list[["Wood density"]]))
+n_fake_height <- max(0, HEIGHT_VISUAL_TARGET - length(height_only_real_ids))
+venn_list_fit <- venn_list
+venn_list_fit[["Height"]] <- c(venn_list[["Height"]],
+                               paste0("__visual_only_height_", seq_len(n_fake_height)))
+
+set.seed(42)
+euler_venn <- eulerr::euler(venn_list_fit)
+euler_ell  <- euler_venn$ellipses
+real_vals  <- euler_venn$original.values
+real_vals["Height"] <- length(height_only_real_ids)
+
+euler_qlabels <- ifelse(real_vals == 0, "", as.character(real_vals))
+names(euler_qlabels) <- names(real_vals)
+euler_qlabels["Diameter (DBH)"] <- ""
+euler_qlabels["Height"] <- ""
+euler_setlabels <- c(Height = "", `Diameter (DBH)` = "", `Wood density` = "")
+SET_COL <- c("Height" = "#F0B113", "Diameter (DBH)" = "#049684",
+             "Wood density" = "#E44A15")
+VENN_PT <- 22
+
+euler_obj <- plot(euler_venn,
+  fills      = list(fill = unname(SET_COL[c("Height", "Diameter (DBH)", "Wood density")]),
+                    alpha = 0.32),
+  edges      = list(col = "transparent"),
+  labels     = list(labels = euler_setlabels, col = "grey15", fontsize = VENN_PT, font = 2),
+  quantities = list(labels = euler_qlabels, col = "grey5", fontsize = VENN_PT, font = 2),
+  legend     = FALSE
+)
+
+euler_H <- euler_ell["Height", ]
+euler_D <- euler_ell["Diameter (DBH)", ]
+euler_W <- euler_ell["Wood density", ]
+in_circ <- function(x, y, row) (x - row$h)^2 + (y - row$k)^2 <= row$a^2
+grid_xy <- expand.grid(
+  x = seq(min(euler_H$h - euler_H$a, euler_D$h - euler_D$a, euler_W$h - euler_W$a),
+          max(euler_H$h + euler_H$a, euler_D$h + euler_D$a, euler_W$h + euler_W$a),
+          length.out = 500),
+  y = seq(min(euler_H$k - euler_H$a, euler_D$k - euler_D$a, euler_W$k - euler_W$a),
+          max(euler_H$k + euler_H$a, euler_D$k + euler_D$a, euler_W$k + euler_W$a),
+          length.out = 500)
+)
+dbh_only_c <- colMeans(grid_xy[with(grid_xy,
+  in_circ(x, y, euler_D) & !in_circ(x, y, euler_H) & !in_circ(x, y, euler_W)), ])
+height_only_c <- colMeans(grid_xy[with(grid_xy,
+  in_circ(x, y, euler_H) & !in_circ(x, y, euler_D) & !in_circ(x, y, euler_W)), ])
+diagram_center <- c(x = mean(c(euler_H$h, euler_D$h, euler_W$h)),
+                    y = mean(c(euler_H$k, euler_D$k, euler_W$k)))
+outward <- function(point, from = diagram_center, dist = 6) {
+  v <- point - from
+  from + v / sqrt(sum(v^2)) * dist
+}
+project_to_circle_edge <- function(pt_xy, circle) {
+  dx <- pt_xy[["x"]] - circle$h; dy <- pt_xy[["y"]] - circle$k
+  d  <- sqrt(dx^2 + dy^2)
+  c(x = circle$h + dx / d * circle$a, y = circle$k + dy / d * circle$a)
+}
+lbl_gap    <- 0.28 * euler_D$a
+top_all    <- max(euler_D$k + euler_D$a, euler_W$k + euler_W$a, euler_H$k + euler_H$a)
+bot_all    <- min(euler_D$k - euler_D$a, euler_W$k - euler_W$a, euler_H$k - euler_H$a)
+left_all   <- min(euler_D$h - euler_D$a, euler_W$h - euler_W$a, euler_H$h - euler_H$a)
+wd_tip     <- c(x = euler_W$h, y = euler_W$k + euler_W$a)
+dbh_tip    <- c(x = euler_D$h, y = euler_D$k - euler_D$a)
+height_tip <- c(x = euler_H$h - euler_H$a, y = euler_H$k)
+wd_lbl     <- c(x = euler_W$h, y = top_all + 1.5 * lbl_gap)
+dbh_lbl    <- c(x = euler_D$h, y = bot_all - 1.6 * lbl_gap)
+height_lbl <- c(x = left_all - 1.4 * lbl_gap, y = euler_H$k)
+
+draw_class_circle <- function(circle, col) {
+  grid::grid.circle(x = circle$h + 0.12, y = circle$k - 0.12, r = circle$a,
+                    default.units = "native",
+                    gp = grid::gpar(col = grDevices::adjustcolor("grey20", alpha.f = 0.30),
+                                    lwd = 2.2, fill = NA))
+  grid::grid.circle(x = circle$h, y = circle$k, r = circle$a,
+                    default.units = "native",
+                    gp = grid::gpar(col = col, lwd = 2.6, fill = NA))
+}
+
+euler_grob_venn <- grid::grid.grabExpr(
+  {
+    grid::pushViewport(grid::viewport(x = 0.58, y = 0.5, width = 0.6, height = 0.6))
+    grid::grid.draw(euler_obj)
+    grid::seekViewport("panel.vp.1.1")
+    draw_class_circle(euler_D, SET_COL[["Diameter (DBH)"]])
+    draw_class_circle(euler_W, SET_COL[["Wood density"]])
+    draw_class_circle(euler_H, SET_COL[["Height"]])
+    grid::grid.segments(x0 = wd_tip["x"], y0 = wd_tip["y"],
+                        x1 = wd_lbl["x"], y1 = wd_lbl["y"] - 0.35 * lbl_gap,
+                        default.units = "native",
+                        gp = grid::gpar(col = SET_COL[["Wood density"]], lty = 2, lwd = 0.9))
+    grid::grid.text("Wood density", x = wd_lbl["x"], y = wd_lbl["y"],
+                    default.units = "native",
+                    gp = grid::gpar(fontface = "bold", col = SET_COL[["Wood density"]],
+                                    fontsize = VENN_PT))
+    grid::grid.segments(x0 = dbh_tip["x"], y0 = dbh_tip["y"],
+                        x1 = dbh_lbl["x"], y1 = dbh_lbl["y"] + 0.75 * lbl_gap,
+                        default.units = "native",
+                        gp = grid::gpar(col = SET_COL[["Diameter (DBH)"]], lty = 2, lwd = 0.9))
+    grid::grid.text(paste0("Diameter (DBH)\n", real_vals[["Diameter (DBH)"]]),
+                    x = dbh_lbl["x"], y = dbh_lbl["y"], default.units = "native",
+                    gp = grid::gpar(fontface = "bold", col = SET_COL[["Diameter (DBH)"]],
+                                    fontsize = VENN_PT, lineheight = 0.9))
+    grid::grid.segments(x0 = height_tip["x"], y0 = height_tip["y"],
+                        x1 = height_lbl["x"] + 0.15 * lbl_gap, y1 = height_lbl["y"],
+                        default.units = "native",
+                        gp = grid::gpar(col = SET_COL[["Height"]], lty = 2, lwd = 0.9))
+    grid::grid.text(paste0("Height\n", real_vals[["Height"]]),
+                    x = height_lbl["x"], y = height_lbl["y"], default.units = "native",
+                    hjust = 1,
+                    gp = grid::gpar(fontface = "bold", col = SET_COL[["Height"]],
+                                    fontsize = VENN_PT, lineheight = 0.9))
+    grid::popViewport(2)
+  },
+  width  = FIG4_W * FIG4_WIDTHS[1] / sum(FIG4_WIDTHS),
+  height = FIG4_H
+)
+
+p4a <- ggplotify::as.ggplot(euler_grob_venn) + labs(tag = "(a)") +
+  theme_grob_panel
+
+crit_cls_order <- c("All individuals / all trees", "DGL", "D30", "DBH 1-4.9 cm",
+                    "DBH 5-9.9 cm", "DBH >= 10 cm", "Multiple DBH classes",
+                    "Height-based inclusion", "Species restricted", "Not reported")
+crit_cls_bar <- dados %>%
+  transmute(cls = str_trim(str_remove(criteria_of_plant_individuals_inclusion_classes,
+                                      "\\s*[\\|]+\\s*$"))) %>%
+  tidyr::separate_rows(cls, sep = ";") %>%
+  mutate(cls = str_trim(cls)) %>%
+  filter(nzchar(cls)) %>%
+  count(cls, name = "n") %>%
+  mutate(cls = factor(cls, levels = crit_cls_order)) %>%
+  filter(!is.na(cls))
+
+crit_cls_lab <- c(
+  "All individuals / all trees" = "Unrestricted\ninclusion",
+  "DGL"                         = "DGL",
+  "D30"                         = "D30",
+  "DBH 1-4.9 cm"                = "DBH\n1\u20134.9 cm",
+  "DBH 5-9.9 cm"                = "DBH\n5\u20139.9 cm",
+  "DBH >= 10 cm"                = "DBH\n> 10 cm",
+  "Multiple DBH classes"        = "Multiple\nDBH",
+  "Height-based inclusion"      = "Height-\nbased",
+  "Species restricted"          = "Species\nrestricted",
+  "Not reported"                = "Unreported"
+)
+DBH_COL <- "#049684"
+crit_cls_pal <- c(
+  "All individuals / all trees" = "#5B7C99", "DGL" = "#2C5BA0", "D30" = "#E07A24",
+  "DBH 1-4.9 cm" = DBH_COL, "DBH 5-9.9 cm" = DBH_COL, "DBH >= 10 cm" = DBH_COL,
+  "Multiple DBH classes" = "#6A4C9C", "Height-based inclusion" = "#F0B113",
+  "Species restricted" = "#C04A2B", "Not reported" = "grey70"
+)
+
+p4b <- ggplot(crit_cls_bar, aes(x = cls, y = n, fill = cls)) +
+  geom_col(width = 0.8, show.legend = FALSE) +
+  scale_fill_manual(values = crit_cls_pal, drop = FALSE) +
+  scale_x_discrete(labels = crit_cls_lab) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05)),
+                     breaks = int_breaks(10)) +
+  labs(tag = "(b)", x = NULL, y = "Number of studies") +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1, vjust = 1,
+                                   lineheight = 0.8, size = rel(0.8)))
+
+p_fig4 <- p4a + p4b + plot_layout(widths = FIG4_WIDTHS) +
+  plot_annotation(caption = sprintf(
+    "(a) Height n = %d | DBH n = %d | Wood density n = %d (of %d)   |   (b) n = %d of %d studies",
+    length(venn_list$Height), length(venn_list$`Diameter (DBH)`),
+    length(venn_list$`Wood density`), n_studies, sum(crit_cls_bar$n), n_studies
+  )) &
+  theme(plot.caption = element_text(face = "bold", size = rel(0.6),
+                                    color = ACCENT, hjust = 1))
+
+save_fig(p_fig4, "fig-4", FIG4_W, FIG4_H)
+```
+
+# fig-s2 — Previous land use
+
+```{r}
+#| label: fig-s2
+#| fig-width: 11
+#| fig-height: 9
+
+src_col_lu <- if ("previous_land_use_classes" %in% names(dados))
+  "previous_land_use_classes" else "previous_land_use_std"
+
+df_lu <- mention_table(dados[[src_col_lu]]) %>%
+  mutate(label = str_wrap(category, width = 20),
+         label = fct_reorder(label, n))
+
+p_figs2 <- ggplot(df_lu, aes(x = n, y = label)) +
+  geom_col(aes(fill = n), width = 0.8, show.legend = FALSE) +
+  scale_fill_viridis_c(option = "F", direction = -1, begin = 0.10, end = 0.90) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.04)),
+                     breaks = int_breaks(2)) +
+  labs(x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d mentions, of %d studies", sum(df_lu$n), n_studies)) +
+  theme(axis.text.y = element_text(lineheight = 0.85))
+
+save_fig(p_figs2, "fig-s2", 11, 9)
+```
+
+# fig-s3 — Climate envelope
+
+```{r}
+#| label: fig-s3
+#| fig-width: 11
+#| fig-height: 8
+
+df_clim <- dados %>%
+  filter(!is.na(precip_mm), !is.na(temp_c), !is.na(biome_short)) %>%
+  mutate(biome_full = factor(full_biome[biome_short], levels = unname(full_biome)))
+n_clim_missing <- nrow(dados) - nrow(df_clim)
+
+biome_lbl <- function(x) str_wrap(x, width = 22)
+
+p_figs3 <- ggplot(df_clim, aes(x = temp_c, y = precip_mm, color = biome_full)) +
+  geom_point(size = 4, alpha = 0.85) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE,
+              linetype = "dashed", linewidth = 1.1) +
+  scale_color_manual(values = pal_biome_full, name = NULL, labels = biome_lbl,
+                     drop = TRUE,
+                     guide = guide_legend(nrow = 1,
+                                          override.aes = list(size = 5,
+                                                              linetype = 0))) +
+  scale_y_continuous(labels = label_comma()) +
+  labs(x = "Mean annual temperature (\u00B0C)", y = "Annual precipitation (mm)",
+       caption = sprintf("n = %d of %d studies (%d missing climate data)",
+                         nrow(df_clim), n_studies, n_clim_missing)) +
+  theme(legend.text = element_text(size = rel(0.75), lineheight = 0.85),
+        legend.key.spacing.x = unit(18, "pt"))
+
+save_fig(p_figs3, "fig-s3", 11, 8)
+```
+
+# fig-s4 — Top allometric equations per biome
+
+```{r}
+#| label: fig-s4
+#| fig-width: 10
+#| fig-height: 17
+
+big_biomes <- dados %>%
+  filter(!is.na(biome_short)) %>%
+  count(biome_short) %>%
+  filter(n >= 3) %>%
+  pull(biome_short)
+
+mentions_biome <- dados %>%
+  filter(!is.na(biome_short), !is_blank(.data[[eq_col]]),
+         biome_short %in% big_biomes) %>%
+  transmute(id, group_var = biome_short, eqs = str_split(.data[[eq_col]], ";")) %>%
+  tidyr::unnest_longer(eqs) %>%
+  mutate(equation = str_trim(eqs)) %>%
+  filter(nzchar(equation), !equation %in% c("Not reported", "Destructive method")) %>%
+  distinct(id, group_var, equation)
+
+biome_totals <- mentions_biome %>%
+  group_by(group_var) %>%
+  summarise(group_total = n_distinct(id), .groups = "drop")
+
+df_eq_biome <- mentions_biome %>%
+  group_by(group_var, equation) %>%
+  summarise(n = n_distinct(id), .groups = "drop") %>%
+  arrange(desc(n)) %>%
+  group_by(group_var) %>%
+  slice_max(order_by = n, n = 8, with_ties = FALSE) %>%
+  ungroup() %>%
+  left_join(biome_totals, by = "group_var") %>%
+  mutate(biome_full = full_biome[group_var])
+
+biome_panel_order <- biome_totals %>% arrange(desc(group_total)) %>% pull(group_var)
+
+panel_s4 <- function(g, tag) {
+  d <- df_eq_biome %>% filter(group_var == g)
+  ggplot(d, aes(x = n, y = fct_reorder(equation, n))) +
+    geom_col(fill = pal_biome_short[[g]], width = 0.8) +
+    scale_x_continuous(expand = expansion(mult = c(0, 0.04)),
+                       breaks = int_breaks(if (max(d$n) > 10) 5 else 1)) +
+    labs(tag = tag, x = NULL, y = NULL,
+         subtitle = str_wrap(sprintf("%s (n = %d)", d$biome_full[1],
+                                     d$group_total[1]), width = 48)) +
+    theme(plot.subtitle = element_text(face = "bold", size = rel(0.85)),
+          axis.text.y = element_text(size = rel(0.8)))
+}
+
+panels_s4 <- purrr::map2(biome_panel_order,
+                         sprintf("(%s)", letters[seq_along(biome_panel_order)]),
+                         panel_s4)
+panels_s4[[length(panels_s4)]] <- panels_s4[[length(panels_s4)]] +
+  labs(x = "Number of studies")
+
+p_figs4 <- wrap_plots(panels_s4, ncol = 1) +
+  plot_annotation(caption = sprintf(
+    "n = %d study-equation pairs shown, across %d biomes (n >= 3 studies each)",
+    sum(df_eq_biome$n), length(big_biomes))) &
+  theme(plot.caption = element_text(face = "bold", size = rel(0.6),
+                                    color = ACCENT, hjust = 1))
+
+save_fig(p_figs4, "fig-s4", 10, 17)
+```
+
+# fig-s5 — Reporting of estimation error
+
+```{r}
+#| label: fig-s5
+#| fig-width: 10
+#| fig-height: 13
+
+FIGS5_W <- 10
+FIGS5_H <- 13
+EULER_PT <- 24
+
+n_err_agb_only <- sum(dados$Reported_AGB_AGC_Error == "Yes, for AGB")
+n_err_agc_only <- sum(dados$Reported_AGB_AGC_Error == "Yes, for AGC")
+n_err_both     <- sum(dados$Reported_AGB_AGC_Error == "Yes, for both")
+n_err_no       <- sum(dados$Reported_AGB_AGC_Error == "No")
+
+euler_err <- eulerr::euler(c(
+  "AGB error"           = n_err_agb_only,
+  "AGC error"           = n_err_agc_only,
+  "AGB error&AGC error" = n_err_both
+))
+euler_grob_err <- grid::grid.grabExpr(
+  print(plot(euler_err,
+             fills      = list(fill = c("#E07A24", "#3F8F8A"), alpha = 0.55),
+             edges      = list(col = "grey30", lwd = 1),
+             labels     = list(col = "grey10", fontsize = EULER_PT, font = 2),
+             quantities = list(col = "grey5", fontsize = EULER_PT, font = 2),
+             legend     = FALSE)),
+  width = FIGS5_W, height = FIGS5_H * 0.5
+)
+p5a <- ggplotify::as.ggplot(euler_grob_err) +
+  labs(tag = "(a)",
+       caption = sprintf("Not reported: %d of %d studies (%s)", n_err_no,
+                         n_studies, percent(n_err_no / n_studies, accuracy = 1))) +
+  theme_grob_panel
+
+df_err_tm <- dados %>%
+  mutate(etype_raw = str_trim(coalesce(Error_Type, ""))) %>%
+  filter(nzchar(etype_raw), !str_to_lower(etype_raw) %in% c("na", "n/a")) %>%
+  mutate(etype = case_when(
+    str_detect(str_to_lower(etype_raw), "^type\\s*4") ~ "Type 4 (Among-plot / Landscape)",
+    str_detect(str_to_lower(etype_raw), "^type\\s*3") ~ "Type 3 (Within-plot sampling)",
+    str_detect(str_to_lower(etype_raw), "^type\\s*2") ~ "Type 2 (Allometric / Model selection)",
+    str_detect(str_to_lower(etype_raw), "^type\\s*1") ~ "Type 1 (Measurement)",
+    str_detect(str_to_lower(etype_raw), "multiple")   ~ "Multiple",
+    TRUE ~ etype_raw
+  )) %>%
+  distinct(id, etype) %>%
+  count(etype, name = "n") %>%
+  mutate(etype = fct_reorder(etype, n))
+
+etype_pal <- setNames(viridis::viridis(nrow(df_err_tm), begin = 0.15, end = 0.85),
+                      as.character(levels(df_err_tm$etype)))
+
+p5b <- ggplot(df_err_tm, aes(x = n, y = etype, fill = etype)) +
+  geom_col(width = 0.75, show.legend = FALSE) +
+  scale_fill_manual(values = etype_pal) +
+  scale_y_discrete(labels = function(x) str_wrap(x, width = 18)) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.04)),
+                     breaks = int_breaks(10)) +
+  labs(tag = "(b)", x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d studies reporting an error, of %d",
+                         sum(df_err_tm$n), n_studies)) +
+  theme(axis.text.y = element_text(lineheight = 0.85))
+
+p_figs5 <- p5a / p5b + plot_layout(heights = c(1, 0.9))
+
+save_fig(p_figs5, "fig-s5", FIGS5_W, FIGS5_H)
+```
+
+# fig-s7 — Carbon reporting and conversion factor
+
+```{r}
+#| label: fig-s7
+#| fig-width: 10
+#| fig-height: 13
+
+FIGS7_W <- 10
+FIGS7_H <- 13
+
+AGB_COL <- grep("^AGB_estimate.*_std$", names(dados), value = TRUE)[1]
+AGC_COL <- grep("^AGC_estimate.*_std$", names(dados), value = TRUE)[1]
+reports_any <- function(x) {
+  parts <- str_trim(str_split(coalesce(as.character(x), ""), ";")[[1]])
+  parts <- parts[nzchar(parts) & str_to_lower(parts) != "na"]
+  any(str_detect(parts, "\\d"))
+}
+agb_ok <- vapply(dados[[AGB_COL]], reports_any, logical(1))
+agc_ok <- vapply(dados[[AGC_COL]], reports_any, logical(1))
+n_neither <- sum(!agb_ok & !agc_ok)
+
+euler_carbon <- eulerr::euler(c(
+  "AGB"     = sum(agb_ok & !agc_ok),
+  "AGC"     = sum(agc_ok & !agb_ok),
+  "AGB&AGC" = sum(agb_ok & agc_ok)
+))
+euler_grob_c <- grid::grid.grabExpr(
+  print(plot(euler_carbon,
+             fills      = list(fill = c("#E07A24", "#3F8F8A"), alpha = 0.55),
+             edges      = list(col = "grey30", lwd = 1),
+             labels     = list(col = "grey10", fontsize = EULER_PT, font = 2),
+             quantities = list(col = "grey5", fontsize = EULER_PT, font = 2),
+             legend     = FALSE)),
+  width = FIGS7_W, height = FIGS7_H * 0.5
+)
+p7a <- ggplotify::as.ggplot(euler_grob_c) + labs(tag = "(a)") +
+  theme_grob_panel
+
+CCF_COL <- names(dados)[str_detect(names(dados),
+  "carbon conversion factor inclusion \\(%\\)_\\s*std")][1]
+ccf_parsed <- dados %>%
+  transmute(id, ccf_raw = str_trim(coalesce(.data[[CCF_COL]], ""))) %>%
+  filter(ccf_raw != "") %>%
+  mutate(
+    ccf_val = suppressWarnings(as.numeric(str_replace_all(ccf_raw, ",", "."))),
+    is_num  = !is.na(ccf_val),
+    cls     = case_when(
+      is_num ~ as.character(as.integer(round(ccf_val))),
+      str_detect(str_to_lower(ccf_raw), "destruct") ~ "destructive",
+      str_detect(str_to_lower(ccf_raw), "species")  ~ "species-specific",
+      str_detect(str_to_lower(ccf_raw),
+                 "not informed|not reported|not assessed|^na$") ~ "not informed",
+      TRUE ~ ccf_raw
+    )
+  )
+ccf_sum <- ccf_parsed %>% count(cls, is_num, name = "n")
+ccf_num_order <- ccf_sum %>% filter(is_num) %>% arrange(as.integer(cls)) %>% pull(cls)
+ccf_cat_order <- intersect(c("destructive", "species-specific", "not informed"),
+                           ccf_sum$cls)
+ccf_order <- c(ccf_num_order, ccf_cat_order,
+               setdiff(ccf_sum$cls, c(ccf_num_order, ccf_cat_order)))
+ccf_sum <- ccf_sum %>%
+  mutate(cls = factor(cls, levels = ccf_order),
+         fill_grp = case_when(
+           is_num                    ~ "numeric",
+           cls == "destructive"      ~ "destructive",
+           cls == "species-specific" ~ "species-specific",
+           cls == "not informed"     ~ "not informed",
+           TRUE                      ~ "other"
+         ))
+ccf_pal <- c("numeric" = "#049684", "destructive" = "#E07A24",
+             "species-specific" = "#6A4C9C", "not informed" = "grey70",
+             "other" = "#5B7C99")
+ccf_lab <- function(x) {
+  dplyr::recode(x, "destructive" = "Destructive",
+                "species-specific" = "Species-\nspecific",
+                "not informed" = "Not\ninformed")
+}
+
+p7b <- ggplot(ccf_sum, aes(x = cls, y = n, fill = fill_grp)) +
+  geom_col(width = 0.8, show.legend = FALSE) +
+  scale_fill_manual(values = ccf_pal) +
+  scale_x_discrete(labels = ccf_lab) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.05)),
+                     breaks = int_breaks(5)) +
+  labs(tag = "(b)", x = "Carbon conversion factor (%)", y = "Number of studies") +
+  theme(axis.text.x = element_text(angle = 40, hjust = 1, vjust = 1,
+                                   lineheight = 0.8, size = rel(0.85)))
+
+p_figs7 <- p7a / p7b + plot_layout(heights = c(1, 0.9)) +
+  plot_annotation(caption = sprintf(
+    "(a) AGB n = %d | AGC n = %d | neither n = %d (of %d)   |   (b) n = %d with a carbon conversion factor, of %d",
+    sum(agb_ok), sum(agc_ok), n_neither, n_studies, sum(ccf_sum$n), n_studies
+  )) &
+  theme(plot.caption = element_text(face = "bold", size = rel(0.55),
+                                    color = ACCENT, hjust = 1))
+
+save_fig(p_figs7, "fig-s7", FIGS7_W, FIGS7_H)
+```
