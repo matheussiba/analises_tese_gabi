@@ -1,0 +1,1233 @@
+---
+title: "Investigação dos Dados - Revisão Sistemática"
+subtitle: "CONHECIMENTO ESCONDIDO: UMA REVISÃO CRÍTICA DA AVALIAÇÃO DE BIOMASSA NA RESTAURAÇÃO DE FLORESTAS TROPICAIS E SUBTROPICAIS"
+format: html
+editor: visual
+---
+
+# Investigação dos Dados
+
+## Intro
+
+Para iniciar a nossa análise, o primeiro passo é preparar o ambiente do R com as ferramentas necessárias.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+if (!require("readxl")) install.packages("readxl")
+if (!require("readr")) install.packages("readr")
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("dplyr")) install.packages("dplyr")
+if (!require("tidyr")) install.packages("tidyr")
+if (!require("stringr")) install.packages("stringr")
+if (!require("scales")) install.packages("scales")
+if (!require("RColorBrewer")) install.packages("RColorBrewer")
+if (!require("devtools")) install.packages("devtools")
+# Instala o ggradar via GitHub (se não existir)
+if (!require("ggradar")) devtools::install_github("ricardo-bion/ggradar")
+
+library(readxl)
+library(readr)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(scales)
+library(RColorBrewer)
+library(devtools)
+library(ggradar)
+
+# Configuração de tema global para gráficos com qualidade de publicação
+theme_set(theme_classic(base_size = 12) +
+            theme(plot.title = element_text(face = "bold", size = 14),
+                  axis.title = element_text(face = "bold")))
+```
+
+## Importação e Comparação de Status
+
+O arquivo CSV contém **189 linhas**. Abaixo, apresentamos a distribuição dos artigos de acordo com o status após a leitura completa. Apenas os artigos com `Status após leitura completa == "sim"` foram incluídos na revisão sistemática.
+
+```{r}
+#| label: importacao-status
+
+# Lendo o CSV limpo
+dados_originais <- read.csv("extraction-rs-gabi-clean.csv",
+                            sep = ";", stringsAsFactors = FALSE, fileEncoding = "UTF-8")
+
+# Coluna 6 = "Status.após.leitura.completa"
+status_raw <- tolower(trimws(dados_originais[[6]]))
+
+cat("=== COMPARAÇÃO DE STATUS ===\n")
+print(table(status_raw, useNA = "ifany"))
+
+# ============================================================================
+# FILTRO CRÍTICO: Apenas artigos incluídos na revisão sistemática
+# ============================================================================
+dados <- dados_originais %>%
+  filter(status_raw == "sim")
+
+cat("\nTotal de estudos incluídos na revisão (Status = sim):", nrow(dados), "\n")
+```
+
+## Tratamento de Variáveis
+
+Este bloco cria as variáveis derivadas que os gráficos utilizam. A função `read.csv()` do R converte espaços e caracteres especiais nos nomes das colunas para pontos (`.`), então usamos os **índices numéricos** das colunas para garantir que sempre encontre a coluna certa.
+
+```{r}
+#| label: tratamento-dados
+
+# ============================================================================
+# MAPA DE COLUNAS USADAS (para referência rápida)
+# ============================================================================
+# [1]  id                                       → ID do artigo
+# [4]  DOI.Link                                → DOI do artigo (extrair ano)
+# [13] continent                                → Continente
+# [14] country                                  → País
+# [15] coordinates..decimal.degree.             → Coordenadas (lat, lon)
+# [22] method                                   → Método de restauração
+# [25] age                                      → Idade da restauração
+# [35] life.forms.evaluated                     → Formas de vida avaliadas
+# [36] allometric.equation.reference            → Referência da equação alométrica
+# [38] equations.developed.from...              → Origem da equação (restored/conserved/etc.)
+# [40] wood.density.inclusion                   → Inclusão de densidade da madeira
+# [41] DBH.inclusion                            → Inclusão de DAP
+# [42] height.inclusion                         → Inclusão de altura
+# [43] carbon.conversion.factor.inclusion....   → Fator de conversão de carbono
+# [44] reference.area                           → Comparação com floresta nativa
+# [45] n.areas..restored..evaluated             → Número de áreas avaliadas
+# [46] plot.size..m2.                           → Tamanho da parcela
+# [48] criteria.of.plant.individuals..inclusion → Critério de inclusão (DAP mínimo)
+# [51] other.compartments.analyzed...description→ Outros compartimentos (descrição)
+# [54] data.by.species.are.reported             → Dados por espécie
+# [56] AGB.estimate..ton.ha...                  → Estimativa de AGB (ton/ha)
+# [57] standard.error..AGB.                     → Erro padrão AGB
+# [58] AGC.estimate..t.ha...                    → Estimativa de AGC (t/ha)
+# [59] standard.error..AGC.                     → Erro padrão AGC
+# ============================================================================
+
+# 1. Variáveis numéricas principais
+dados$AGB_numeric <- as.numeric(gsub(",", ".", as.character(dados[[56]])))
+dados$AGC_numeric <- as.numeric(gsub(",", ".", as.character(dados[[58]])))
+dados$age_numeric <- as.numeric(sapply(strsplit(as.character(dados[[25]]), ";"), `[`, 1))
+
+# 2. Paleta de cores padrão para métodos de restauração
+method_colors <- c("active" = "#2ca02c", "passive" = "#d62728",
+                   "active and passive" = "#9467bd", "secondary forests" = "#ff7f0e")
+
+# Feedback
+cat("AGB preenchido:", sum(!is.na(dados$AGB_numeric)), "/", nrow(dados), "\n")
+cat("AGC preenchido:", sum(!is.na(dados$AGC_numeric)), "/", nrow(dados), "\n")
+cat("Idade preenchida:", sum(!is.na(dados$age_numeric)), "/", nrow(dados), "\n")
+```
+
+------------------------------------------------------------------------
+
+# Resultados da Revisão Sistemática
+
+As figuras abaixo estão divididas em **Aspectos Gerais** (onde e quando os estudos foram feitos) e **Aspectos Metodológicos** (como a biomassa e o carbono foram estimados).
+
+------------------------------------------------------------------------
+
+## Aspectos Gerais
+
+### Fig 1. Distribuição temporal dos estudos
+
+**Pergunta:** Qual a distribuição de estudos no tempo? Houve algum gap ou boom em algum ano?
+
+**Coluna usada:** `DOI.Link` (col 4) — o ano de publicação é extraído do URL do DOI via regex.
+
+```{r}
+#| label: fig-1-temporal
+#| fig-width: 10
+#| fig-height: 5
+
+# Extrair ano do DOI Link (col 4)
+doi_raw <- as.character(dados[[4]])
+dados$pub_year <- as.numeric(str_extract(doi_raw, "(?<=\\D)(202[0-9]|201[0-9]|200[0-9]|199[0-9])"))
+
+na_idx <- is.na(dados$pub_year)
+n_year_na <- sum(na_idx)
+
+if (n_year_na > 0) {
+  cat("AVISO: ", n_year_na, " artigo(s) sem ano extraído do DOI (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig1 <- dados %>%
+  filter(!is.na(pub_year)) %>%
+  count(pub_year)
+
+ggplot(df_fig1, aes(x = pub_year, y = n)) +
+  geom_col(fill = "grey75", color = "black", width = 0.7) +
+  scale_x_continuous(breaks = seq(min(df_fig1$pub_year, na.rm = TRUE),
+                                  max(df_fig1$pub_year, na.rm = TRUE), 1)) +
+  scale_y_continuous(breaks = pretty_breaks()) +
+  labs(x = "Year of Publication", y = "Number of Articles",
+       title = "Fig 1. Temporal Distribution of Studies") +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1))
+```
+
+------------------------------------------------------------------------
+
+### Fig 2. Mapa global dos estudos
+
+**Pergunta:** Onde estão concentrados os estudos e quais métodos de restauração são mais comuns?
+
+**Colunas usadas:**
+
+-   `coordinates (decimal degree)` (col 15) — formato "lat, lon" ou "lat, lon; lat2, lon2"
+-   `method` (col 22) — método de restauração (active, passive, etc.)
+-   `n areas (restored) evaluated` (col 45) — número de áreas avaliadas (tamanho do ponto)
+
+```{r}
+#| label: fig-2-mapa
+#| fig-width: 12
+#| fig-height: 6
+#| warning: false
+
+# Parsear coordenadas (pegar primeiro par lat,lon)
+coord_raw <- as.character(dados[[15]])
+first_coord <- sapply(strsplit(coord_raw, ";"), `[`, 1)
+parts <- str_split_fixed(first_coord, ",", 2)
+dados$lat <- as.numeric(trimws(parts[,1]))
+dados$lon <- as.numeric(trimws(parts[,2]))
+dados$n_areas_num <- as.numeric(sapply(strsplit(as.character(dados[[45]]), ";"), `[`, 1))
+
+na_idx <- is.na(dados$lat) | is.na(dados$lon)
+n_coord_na <- sum(na_idx)
+
+if (n_coord_na > 0) {
+  cat("AVISO: ", n_coord_na, " artigo(s) sem coordenadas válidas (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+world <- map_data("world")
+
+ggplot() +
+  geom_polygon(data = world, aes(x = long, y = lat, group = group),
+               fill = "grey92", color = "grey70", linewidth = 0.2) +
+  geom_point(data = dados %>% filter(!is.na(lat) & !is.na(lon) & !is.na(method)),
+             aes(x = lon, y = lat, color = method, size = n_areas_num),
+             alpha = 0.65) +
+  scale_color_manual(values = method_colors, name = "Restoration Method") +
+  scale_size_continuous(range = c(1.5, 7), name = "N. of Sites", breaks = c(1, 5, 10, 20)) +
+  coord_sf(xlim = c(-120, 160), ylim = c(-40, 40)) +
+  labs(title = "Fig 2. Global Distribution of Study Sites by Restoration Method") +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom", panel.grid = element_line(color = "grey95"),
+        axis.title = element_blank(), plot.title = element_text(face = "bold"))
+```
+
+------------------------------------------------------------------------
+
+### Fig 3. Ranking de países
+
+**Pergunta:** Quais países possuem mais trabalhos sobre biomassa/carbono em restauração?
+
+**Coluna usada:** `country` (col 14)
+
+```{r}
+#| label: fig-3-ranking
+#| fig-width: 8
+#| fig-height: 6
+
+na_idx <- is.na(dados$country) | dados$country == ""
+n_country_na <- sum(na_idx)
+
+if (n_country_na > 0) {
+  cat("AVISO: ", n_country_na, " artigo(s) sem país informado (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig3 <- dados %>%
+  filter(!is.na(country) & country != "") %>%
+  count(country) %>%
+  arrange(desc(n)) %>%
+  head(15) %>%
+  mutate(country = reorder(country, n),
+         rank = row_number(),
+         medal = case_when(rank == 1 ~ "\U0001f947", rank == 2 ~ "\U0001f948",
+                           rank == 3 ~ "\U0001f949", TRUE ~ ""))
+
+ggplot(df_fig3, aes(x = country, y = n)) +
+  geom_col(aes(fill = n), width = 0.7, show.legend = FALSE) +
+  geom_text(aes(label = paste(medal, n)), hjust = -0.15, size = 3.5) +
+  coord_flip() +
+  scale_fill_viridis_c(option = "D", direction = -1) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = NULL, y = "Number of Articles",
+       title = "Fig 3. Top 15 Countries by Number of Studies")
+```
+
+------------------------------------------------------------------------
+
+### Fig 4. Idade da restauração vs. método
+
+**Pergunta:** Quais os métodos de restauração mais utilizados e qual a idade dessas restaurações?
+
+**Colunas usadas:**
+
+-   `age` (col 25) — idade da restauração (pode ter múltiplos valores separados por `;`, usamos o primeiro)
+-   `method` (col 22) — método de restauração
+
+```{r}
+#| label: fig-4-idade-metodo
+#| fig-width: 9
+#| fig-height: 6
+
+dados$age_class <- cut(dados$age_numeric,
+                       breaks = c(-Inf, 10, 20, 30, 40, 50, 70, 100, Inf),
+                       labels = c("0\u201310", "11\u201320", "21\u201330", "31\u201340",
+                                  "41\u201350", "51\u201370", "71\u2013100", ">100"),
+                       right = TRUE)
+
+na_idx <- is.na(dados$age_class) | is.na(dados$method) | dados$method == ""
+n_age_na <- sum(na_idx)
+
+if (n_age_na > 0) {
+  cat("AVISO: ", n_age_na, " artigo(s) sem idade ou método informado (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig4 <- dados %>%
+  filter(!is.na(age_class) & !is.na(method) & method != "") %>%
+  count(age_class, method)
+
+ggplot(df_fig4, aes(x = age_class, y = n, fill = method)) +
+  geom_col(position = "stack", color = "white", linewidth = 0.3) +
+  geom_text(aes(label = n), position = position_stack(vjust = 0.5),
+            color = "white", size = 3, fontface = "bold") +
+  scale_fill_manual(values = method_colors, name = "Restoration Method") +
+  labs(x = "Time Range (years)", y = "Number of Studies",
+       title = "Fig 4. Restoration Age vs. Methodology") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), legend.position = "right")
+```
+
+------------------------------------------------------------------------
+
+### Fig 5. Pools e compartimentos de carbono avaliados
+
+**Pergunta:** Quantos trabalhos analisaram além do AGB? E quais compartimentos?
+
+**Colunas usadas:**
+
+-   `life forms evaluated` (col 35) — formas de vida (trees, shrubs, palms, lianas, etc.)
+-   `other compartments analyzed - description` (col 51) — descrição dos outros compartimentos (litter, soil, roots, etc.)
+
+```{r}
+#| label: fig-5-pools
+#| fig-width: 8
+#| fig-height: 7
+
+cat("100% DADOS REAIS do seu CSV (Contagem baseada em palavras-chave nas colunas 35 e 51).\n\n")
+
+life_raw <- tolower(as.character(dados[[35]]))
+other_desc <- tolower(as.character(dados[[51]]))
+all_text <- paste(life_raw, other_desc)
+
+count_kw <- function(vec, pattern) sum(grepl(pattern, vec, ignore.case = TRUE), na.rm = TRUE)
+
+pool_data <- data.frame(
+  Compartment = c("Trees", "Shrubs", "Palms", "Lianas/Herbaceous",
+                  "Litter", "Dead Wood", "Roots/BGB", "Soil"),
+  Count = c(
+    count_kw(life_raw, "tree"), count_kw(life_raw, "shrub"),
+    count_kw(life_raw, "palm"), count_kw(life_raw, "liana|herbac"),
+    count_kw(all_text, "litter|serrapilheira"), count_kw(all_text, "dead|necromass"),
+    count_kw(all_text, "root|bgb|below"), count_kw(all_text, "soil|solo")
+  ),
+  Category = c("Living Biomass", "Living Biomass", "Living Biomass", "Living Biomass",
+               "Dead Biomass", "Dead Biomass", "Belowground", "Soil")
+) %>% filter(Count > 0)
+
+cat_colors <- c("Living Biomass" = "#2ca02c", "Dead Biomass" = "#bcbd22",
+                "Belowground" = "#8c564b", "Soil" = "#d62728")
+
+ggplot(pool_data, aes(x = 2, y = Count, fill = Category)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = paste0(Compartment, "\n(n=", Count, ")")),
+            position = position_stack(vjust = 0.5), size = 3, color = "white", fontface = "bold") +
+  coord_polar(theta = "y") +
+  xlim(0.5, 2.5) +
+  scale_fill_manual(values = cat_colors, name = "Pool Category") +
+  labs(title = "Fig 5. Carbon Pools and Compartments Evaluated") +
+  theme_void(base_size = 12) +
+  theme(legend.position = "right", plot.title = element_text(face = "bold", hjust = 0.5))
+```
+
+------------------------------------------------------------------------
+
+## Aspectos Metodológicos
+
+### Fig 6. Origem das equações alométricas
+
+**Pergunta:** As equações empregadas nos estudos foram desenvolvidas para áreas de restauração?
+
+**Coluna usada:** `equations developed from restored, conserved or secondary forests areas` (col 38) — indica se a equação foi desenvolvida em áreas de restauração, conservação, secundárias, etc.
+
+```{r}
+#| label: fig-6-origem-eq
+#| fig-width: 8
+#| fig-height: 5
+
+eq_origin_raw <- as.character(dados[[38]])
+
+na_idx <- is.na(eq_origin_raw) | eq_origin_raw == "" | eq_origin_raw == "NA"
+n_eq_na <- sum(na_idx)
+
+if (n_eq_na > 0) {
+  cat("AVISO: ", n_eq_na, " artigo(s) sem informação de origem da equação (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig6 <- data.frame(origin_raw = eq_origin_raw, stringsAsFactors = FALSE) %>%
+  filter(!is.na(origin_raw) & origin_raw != "" & origin_raw != "NA") %>%
+  mutate(origin_clean = case_when(
+    grepl("restored", tolower(origin_raw)) ~ "Restored",
+    grepl("conserved", tolower(origin_raw)) ~ "Conserved",
+    grepl("secondary", tolower(origin_raw)) ~ "Secondary",
+    grepl("same area", tolower(origin_raw)) ~ "Same Area",
+    grepl("same biome", tolower(origin_raw)) ~ "Same Biome",
+    TRUE ~ "Other / Multiple"
+  )) %>%
+  count(origin_clean) %>%
+  arrange(desc(n))
+
+ggplot(df_fig6, aes(x = reorder(origin_clean, n), y = n)) +
+  geom_col(fill = "#4e79a7", width = 0.6) +
+  geom_text(aes(label = n), hjust = -0.2, size = 3.5) +
+  coord_flip() +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = "Equation Origin", y = "Number of Studies",
+       title = "Fig 6. Origin of Allometric Equations Used")
+```
+
+------------------------------------------------------------------------
+
+### Fig 7. Variáveis incluídas nas estimativas de biomassa
+
+**Pergunta:** Os trabalhos consideram a densidade da madeira (WD), o DAP (DBH) e a altura (H) em suas estimativas?
+
+**Colunas usadas:**
+
+-   `wood density inclusion` (col 40) — se a WD foi incluída (yes/no)
+-   `DBH inclusion` (col 41) — se o DAP foi incluído (yes/no)
+-   `height inclusion` (col 42) — se a altura foi incluída (yes/no)
+
+```{r}
+#| label: fig-7-variaveis
+#| fig-width: 9
+#| fig-height: 5
+
+dados$wd_yn <- ifelse(grepl("yes", tolower(as.character(dados[[40]])), fixed = FALSE), "Yes", "No")
+dados$dbh_yn <- ifelse(grepl("yes", tolower(as.character(dados[[41]])), fixed = FALSE), "Yes", "No")
+dados$h_yn <- ifelse(grepl("yes", tolower(as.character(dados[[42]])), fixed = FALSE), "Yes", "No")
+
+wd_filled <- sum(!is.na(dados[[40]]) & dados[[40]] != "")
+dbh_filled <- sum(!is.na(dados[[41]]) & dados[[41]] != "")
+h_filled <- sum(!is.na(dados[[42]]) & dados[[42]] != "")
+
+cat("100% DADOS REAIS do seu CSV.\n")
+cat("WD preenchido em", wd_filled, ", DBH em", dbh_filled, ", H em", h_filled, "de", nrow(dados), "artigos.\n\n")
+
+df_fig7 <- dados %>%
+  mutate(combination = case_when(
+    wd_yn == "Yes" & dbh_yn == "Yes" & h_yn == "Yes" ~ "WD + DBH + H",
+    wd_yn == "Yes" & dbh_yn == "Yes" & h_yn == "No"  ~ "WD + DBH",
+    wd_yn == "No"  & dbh_yn == "Yes" & h_yn == "Yes" ~ "DBH + H",
+    wd_yn == "No"  & dbh_yn == "Yes" & h_yn == "No"  ~ "DBH only",
+    TRUE ~ "Other / Not Informed"
+  )) %>%
+  count(combination) %>%
+  arrange(desc(n))
+
+combo_colors <- c("WD + DBH + H" = "#1b9e77", "WD + DBH" = "#d95f02",
+                  "DBH + H" = "#7570b3", "DBH only" = "#e7298a", "Other / Not Informed" = "#999999")
+
+ggplot(df_fig7, aes(x = reorder(combination, n), y = n, fill = combination)) +
+  geom_col(width = 0.6, show.legend = FALSE) +
+  geom_text(aes(label = paste0(n, " (", round(n/sum(n)*100, 0), "%)")),
+            hjust = -0.1, size = 3.5) +
+  coord_flip() +
+  scale_fill_manual(values = combo_colors) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.2))) +
+  labs(x = "Variable Combination", y = "Number of Studies",
+       title = "Fig 7. Allometric Variables Included in Biomass Estimates")
+```
+
+------------------------------------------------------------------------
+
+### Fig 8. Avaliação da densidade da madeira
+
+**Pergunta:** Como a densidade da madeira (WD) foi avaliada? Foi medida localmente ou obtida da literatura?
+
+**Coluna usada:** `wood density inclusion` (col 40) — valores como "yes", "yes - destructive", "yes - local average", "no". A classificação foi feita assim: se contém "destructive" ou "local" → Local Samples; se é apenas "yes" → Literature; se "no" → Not Assessed.
+
+```{r}
+#| label: fig-8-wd-assessment
+#| fig-width: 7
+#| fig-height: 5
+
+wd_raw <- tolower(as.character(dados[[40]]))
+
+na_idx <- is.na(wd_raw) | wd_raw == "" | wd_raw == "na"
+n_wd_na <- sum(na_idx)
+
+if (n_wd_na > 0) {
+  cat("AVISO: ", n_wd_na, " artigo(s) sem informação de WD (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig8 <- data.frame(wd_raw = wd_raw, stringsAsFactors = FALSE) %>%
+  filter(!is.na(wd_raw) & wd_raw != "" & wd_raw != "na") %>%
+  mutate(wd_source = case_when(
+    grepl("destructive|local", wd_raw) ~ "Local Samples",
+    wd_raw == "yes" ~ "Literature",
+    grepl("^yes", wd_raw) ~ "Literature",
+    grepl("no", wd_raw) ~ "Not Assessed",
+    TRUE ~ "Literature"
+  )) %>%
+  count(wd_source) %>%
+  arrange(desc(n))
+
+ggplot(df_fig8, aes(x = reorder(wd_source, -n), y = n, fill = wd_source)) +
+  geom_col(width = 0.5, show.legend = FALSE) +
+  geom_text(aes(label = n), vjust = -0.3, size = 4) +
+  scale_fill_manual(values = c("Local Samples" = "grey30", "Literature" = "grey55", "Not Assessed" = "grey80")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(x = "Wood Density Assessment", y = "Number of Studies",
+       title = "Fig 8. Wood Density Assessment Methods")
+```
+
+------------------------------------------------------------------------
+
+### Fig 9. Critério de inclusão de DAP
+
+**Pergunta:** Qual é a faixa de DAP utilizada como critério de inclusão dos indivíduos nos estudos?
+
+**Colunas usadas:**
+
+-   `criteria of plant individuals' inclusion` (col 48) — texto livre com o critério (ex: "DBH \>= 5 cm"). O valor numérico é extraído via regex.
+-   `age` (col 25) — idade da restauração, para colorir as barras por faixa etária.
+
+```{r}
+#| label: fig-9-dap
+#| fig-width: 9
+#| fig-height: 6
+
+criteria_raw <- as.character(dados[[48]])
+dados$dbh_min <- as.numeric(str_extract(criteria_raw, "\\d+\\.?\\d*"))
+
+dados$age_class_simple <- cut(dados$age_numeric,
+                              breaks = c(-Inf, 10, 20, Inf),
+                              labels = c("0\u201310 yr", "11\u201320 yr", ">20 yr"))
+
+na_idx <- is.na(dados$dbh_min) | is.na(dados$age_class_simple)
+n_dbh_na <- sum(na_idx)
+
+if (n_dbh_na > 0) {
+  cat("AVISO: ", n_dbh_na, " artigo(s) sem critério de DAP ou idade (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig9 <- dados %>%
+  filter(!is.na(dbh_min) & !is.na(age_class_simple)) %>%
+  mutate(dbh_label = paste0("\u2265 ", dbh_min, " cm")) %>%
+  count(dbh_min, dbh_label, age_class_simple)
+
+# Ordenar o eixo X em ordem CRESCENTE pelo valor numérico de dbh_min
+df_fig9$dbh_label <- reorder(df_fig9$dbh_label, df_fig9$dbh_min)
+
+ggplot(df_fig9, aes(x = dbh_label, y = n, fill = age_class_simple)) +
+  geom_col(position = "stack", color = "white", linewidth = 0.3) +
+  geom_text(aes(label = n), position = position_stack(vjust = 0.5),
+            color = "white", size = 3, fontface = "bold") +
+  scale_fill_brewer(palette = "YlOrRd", name = "Restoration Age") +
+  labs(x = "DBH Inclusion Criterion", y = "Number of Articles",
+       title = "Fig 9. DBH Inclusion Criteria by Restoration Age") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+------------------------------------------------------------------------
+
+### Fig 10. Equações alométricas mais utilizadas
+
+**Pergunta:** Quais foram as equações ou métodos de avaliação de biomassa mais utilizados?
+
+**Coluna usada:** `allometric equation reference` (col 36) — referências separadas por `;`. Os parênteses são removidos para normalizar nomes (ex: "Chave et al. 2014" e "Chave et al. (2014)" viram a mesma entrada).
+
+```{r}
+#| label: fig-10-top-eq
+#| fig-width: 10
+#| fig-height: 7
+
+cat("100% DADOS REAIS do seu CSV (Referências normalizadas, parênteses removidos).\n\n")
+
+eq_raw <- as.character(dados[[36]])
+all_refs <- unlist(strsplit(eq_raw, ";"))
+all_refs <- trimws(all_refs)
+all_refs <- all_refs[all_refs != "" & !is.na(all_refs) & all_refs != "NA"]
+
+# Normalização: remover parênteses para unificar variantes
+all_refs_clean <- gsub("\\(|\\)", "", all_refs)
+
+df_fig10 <- data.frame(ref = all_refs_clean, stringsAsFactors = FALSE) %>%
+  count(ref) %>%
+  arrange(desc(n)) %>%
+  head(15)
+
+ggplot(df_fig10, aes(x = reorder(ref, n), y = n)) +
+  geom_col(fill = "#4e79a7", width = 0.6) +
+  geom_text(aes(label = n), hjust = -0.2, size = 3.2) +
+  coord_flip() +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = "Allometric Equation Reference", y = "Number of Studies",
+       title = "Fig 10. Most Frequently Used Allometric Equations") +
+  theme(axis.text.y = element_text(size = 9))
+```
+
+------------------------------------------------------------------------
+
+### Fig 11. Radar de adequação das equações para restauração
+
+**Pergunta:** Quais são as equações mais apropriadas para áreas de restauração?
+
+**Colunas usadas:** Nenhuma diretamente — este gráfico requer uma **avaliação qualitativa do pesquisador** (scores de 0 a 10 para cada critério). Os dados abaixo são **ILUSTRATIVOS** e devem ser substituídos.
+
+```{r}
+#| label: fig-11-radar-ggradar
+#| fig-width: 9
+#| fig-height: 8
+#| warning: false
+#| message: false
+
+cat("AVISO CRÍTICO: DADOS FAKE / ILUSTRATIVOS.\n")
+
+# Seus dados originais
+radar_data <- data.frame(
+  Equation = rep(c("Chave et al. 2014", "Chave et al. 2005", "Brown 1997",
+                   "Ferez et al. 2015", "Locally calibrated"), each = 5),
+  Criterion = rep(c("Developed for\nrestoration", "Small DBH\n(< 5 cm)",
+                    "Sample size\n(n)", "WD included", "Height\nincluded"), 5),
+  Score = c(2,3,8,10,10,  3,2,7,10,10,  2,2,6,5,5,  5,4,4,10,5,  9,8,5,8,8)
+)
+
+# 1. Transformar os dados para o formato "largo" (wide)
+radar_wide <- radar_data %>%
+  pivot_wider(names_from = Criterion, values_from = Score)
+
+# 2. Gerar o Gráfico Profissional
+ggradar(
+  radar_wide, 
+  base.size = 12,
+  font.radar = "sans",
+  values.radar = c("0", "5", "10"),
+  grid.min = 0, grid.mid = 5, grid.max = 10,
+  # Estética das linhas e pontos
+  group.line.width = 1.2, 
+  group.point.size = 2.5,
+  group.colours = RColorBrewer::brewer.pal(5, "Set1"),
+  # Estética do fundo
+  background.circle.colour = "white",
+  gridline.min.colour = "grey90",
+  gridline.mid.colour = "grey90",
+  gridline.max.colour = "grey90",
+  gridline.min.linetype = "solid",
+  gridline.mid.linetype = "dashed",
+  gridline.max.linetype = "solid",
+  # Textos
+  axis.label.size = 4,
+  legend.text.size = 11
+) +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(hjust = 0.5, face = "bold", size = 14)
+  ) +
+  labs(title = "Fig 11. Radar: Suitability of Top Equations for Restoration Context")
+```
+
+------------------------------------------------------------------------
+
+### Fig 12. Tamanho das parcelas
+
+**Pergunta:** Qual o tamanho das áreas amostrais / parcelas avaliadas nos trabalhos?
+
+**Coluna usada:** `plot size (m2)` (col 46) — pode ter múltiplos valores separados por `;`, usamos o primeiro. Escala logarítmica no eixo X para melhor visualização.
+
+```{r}
+#| label: fig-12-parcelas
+#| fig-width: 8
+#| fig-height: 5
+
+dados$plot_size_num <- as.numeric(gsub(",", ".", sapply(strsplit(as.character(dados[[46]]), ";"), `[`, 1)))
+
+na_idx <- is.na(dados$plot_size_num) | dados$plot_size_num <= 0
+n_plot_na <- sum(na_idx)
+
+if (n_plot_na > 0) {
+  cat("AVISO: ", n_plot_na, " artigo(s) sem tamanho de parcela (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig12 <- dados %>% filter(!is.na(plot_size_num) & plot_size_num > 0)
+
+ggplot(df_fig12, aes(x = plot_size_num)) +
+  geom_histogram(fill = "#4e79a7", color = "white", bins = 15) +
+  scale_x_log10(labels = comma) +
+  labs(x = expression("Plot Size (m"^2*") \u2013 log scale"),
+       y = "Number of Articles",
+       title = "Fig 12. Distribution of Plot Sizes Across Studies")
+```
+
+------------------------------------------------------------------------
+
+### Fig 13. Comparação com floresta nativa
+
+**Pergunta:** Quantos trabalhos compararam a biomassa da floresta restaurada com florestas nativas/referência?
+
+**Coluna usada:** `reference area` (col 44) — valores "yes" ou "no".
+
+```{r}
+#| label: fig-13-referencia
+#| fig-width: 6
+#| fig-height: 6
+
+ref_raw <- tolower(as.character(dados[[44]]))
+
+na_idx <- is.na(ref_raw) | ref_raw == "" | ref_raw == "na"
+n_ref_na <- sum(na_idx)
+
+if (n_ref_na > 0) {
+  cat("AVISO: ", n_ref_na, " artigo(s) sem informação de referência (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig13 <- data.frame(ref = ref_raw, stringsAsFactors = FALSE) %>%
+  filter(!is.na(ref) & ref != "" & ref != "na") %>%
+  mutate(compared = ifelse(grepl("yes", ref), "Yes", "No")) %>%
+  count(compared) %>%
+  mutate(pct = round(n / sum(n) * 100, 1),
+         label = paste0(compared, "\n", n, " (", pct, "%)"))
+
+ggplot(df_fig13, aes(x = "", y = n, fill = compared)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = label), position = position_stack(vjust = 0.5),
+            size = 4, color = "white", fontface = "bold") +
+  coord_polar(theta = "y") +
+  scale_fill_manual(values = c("Yes" = "#2ca02c", "No" = "#d62728")) +
+  labs(title = "Fig 13. Studies Comparing Restored vs. Native Forest Biomass") +
+  theme_void(base_size = 12) +
+  theme(legend.position = "none", plot.title = element_text(face = "bold", hjust = 0.5))
+```
+
+------------------------------------------------------------------------
+
+### Fig 14. Erro amostral reportado
+
+**Pergunta:** Os estudos apresentam o erro amostral (SE, SD, CI)?
+
+**Colunas usadas:**
+
+-   `standard error (AGB)` (col 57) — erro padrão da biomassa
+-   `standard error (AGC)` (col 59) — erro padrão do carbono
+
+Se **qualquer uma** das duas colunas estiver preenchida (não vazia e não "NA"), o estudo é classificado como "Reported".
+
+```{r}
+#| label: fig-14-erro
+#| fig-width: 6
+#| fig-height: 6
+
+cat("100% DADOS REAIS do seu CSV (Baseado nas colunas 57 e 59).\n\n")
+
+se_agb_raw <- as.character(dados[[57]])
+se_agc_raw <- as.character(dados[[59]])
+
+dados$has_se <- ifelse(
+  (!is.na(se_agb_raw) & se_agb_raw != "" & tolower(se_agb_raw) != "na") |
+  (!is.na(se_agc_raw) & se_agc_raw != "" & tolower(se_agc_raw) != "na"),
+  "Reported", "Not Reported"
+)
+
+df_fig14 <- dados %>%
+  count(has_se) %>%
+  mutate(pct = round(n / sum(n) * 100, 1),
+         label = paste0(has_se, "\n", n, " (", pct, "%)"))
+
+ggplot(df_fig14, aes(x = "", y = n, fill = has_se)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = label), position = position_stack(vjust = 0.5), size = 4) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(values = c("Reported" = "#2ca02c", "Not Reported" = "#d62728")) +
+  labs(title = "Fig 14. Reporting of Sampling Error (SE / SD / CI)") +
+  theme_void(base_size = 12) +
+  theme(legend.position = "none", plot.title = element_text(face = "bold", hjust = 0.5))
+```
+
+------------------------------------------------------------------------
+
+### Fig 15. Biomassa vs. Carbono
+
+**Pergunta:** Quantos avaliaram o estoque de carbono, além de calcular a biomassa?
+
+**Colunas usadas:**
+
+-   `AGB estimate (ton ha⁻¹)` (col 56) — estimativa de biomassa acima do solo
+-   `AGC estimate (t ha⁻¹)` (col 58) — estimativa de carbono acima do solo
+
+```{r}
+#| label: fig-15-agb-agc
+#| fig-width: 6
+#| fig-height: 6
+
+agb_ok <- !is.na(dados$AGB_numeric)
+agc_ok <- !is.na(dados$AGC_numeric)
+
+dados$report_type <- case_when(
+  agb_ok & agc_ok ~ "AGB + AGC",
+  agb_ok & !agc_ok ~ "AGB only",
+  !agb_ok & agc_ok ~ "AGC only",
+  TRUE ~ NA_character_
+)
+
+na_idx <- is.na(dados$report_type)
+n_report_na <- sum(na_idx)
+
+if (n_report_na > 0) {
+  cat("AVISO: ", n_report_na, " artigo(s) sem AGB nem AGC preenchidos (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig15 <- dados %>%
+  filter(!is.na(report_type)) %>%
+  count(report_type) %>%
+  mutate(pct = round(n / sum(n) * 100, 1),
+         label = paste0(report_type, "\n", n, " (", pct, "%)"))
+
+fig15_colors <- c("AGB only" = "#ff7f0e", "AGB + AGC" = "#2ca02c", "AGC only" = "#1f77b4")
+
+ggplot(df_fig15, aes(x = "", y = n, fill = report_type)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = label), position = position_stack(vjust = 0.5), size = 3.8) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(values = fig15_colors) +
+  labs(title = "Fig 15. Studies Reporting Biomass, Carbon, or Both") +
+  theme_void(base_size = 12) +
+  theme(legend.position = "none", plot.title = element_text(face = "bold", hjust = 0.5))
+```
+
+------------------------------------------------------------------------
+
+### Fig 16. Fator de conversão de carbono
+
+**Pergunta:** Se estimada a quantidade de carbono, qual métrica foi utilizada para conversão?
+
+**Coluna usada:** `carbon conversion factor inclusion (%)` (col 43) — valores como "50%", "47%", "no", etc.
+
+```{r}
+#| label: fig-16-ccf
+#| fig-width: 8
+#| fig-height: 5
+
+ccf_raw <- as.character(dados[[43]])
+
+na_idx <- is.na(ccf_raw) | ccf_raw == ""
+n_ccf_na <- sum(na_idx)
+
+if (n_ccf_na > 0) {
+  cat("AVISO: ", n_ccf_na, " artigo(s) sem informação de fator de conversão (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig16 <- data.frame(ccf = ccf_raw, stringsAsFactors = FALSE) %>%
+  filter(!is.na(ccf) & ccf != "") %>%
+  mutate(ccf_clean = case_when(
+    grepl("^no$", tolower(ccf)) ~ "Not assessed",
+    grepl("50", ccf) ~ "50%",
+    grepl("47", ccf) ~ "47%",
+    grepl("48", ccf) ~ "48%",
+    grepl("41", ccf) ~ "41%",
+    grepl("local|measured", tolower(ccf)) ~ "Measured locally",
+    grepl("^yes$", tolower(ccf)) ~ "Yes (unspecified)",
+    TRUE ~ "Other"
+  )) %>%
+  count(ccf_clean) %>%
+  arrange(desc(n))
+
+ggplot(df_fig16, aes(x = reorder(ccf_clean, n), y = n)) +
+  geom_col(fill = "grey55", width = 0.5) +
+  geom_text(aes(label = n), hjust = -0.2, size = 3.5) +
+  coord_flip() +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = "Conversion Factor Adopted", y = "Number of Studies",
+       title = "Fig 16. Carbon Conversion Factors Used")
+```
+
+------------------------------------------------------------------------
+
+### Fig 17. AGB reportado por área ou por espécie
+
+**Pergunta:** Os valores de AGB são apresentados por área (plot) ou por espécie?
+
+**Coluna usada:** `data by species are reported` (col 54) — valores "yes" ou "no".
+
+```{r}
+#| label: fig-17-agb-level
+#| fig-width: 6
+#| fig-height: 5
+
+data_sp_raw <- tolower(as.character(dados[[54]]))
+
+na_idx <- is.na(data_sp_raw) | data_sp_raw == "" | data_sp_raw == "na"
+n_sp_na <- sum(na_idx)
+
+if (n_sp_na > 0) {
+  cat("AVISO: ", n_sp_na, " artigo(s) sem informação (omitidos do gráfico).\n")
+  cat("IDs omitidos: ", paste(dados[[1]][na_idx], collapse = "; "), "\n\n")
+} else {
+  cat("100% DADOS REAIS do seu CSV (nenhum artigo omitido).\n\n")
+}
+
+df_fig17 <- data.frame(sp = data_sp_raw, stringsAsFactors = FALSE) %>%
+  filter(!is.na(sp) & sp != "" & sp != "na") %>%
+  mutate(report_level = ifelse(grepl("yes", sp), "By Species", "By Area / Plot")) %>%
+  count(report_level)
+
+ggplot(df_fig17, aes(x = report_level, y = n, fill = report_level)) +
+  geom_col(width = 0.4, show.legend = FALSE) +
+  geom_text(aes(label = paste0(n, " (", round(n/sum(n)*100, 0), "%)")), vjust = -0.3, size = 4) +
+  scale_fill_manual(values = c("By Species" = "#1f77b4", "By Area / Plot" = "#ff7f0e")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(x = "AGB Reporting Level", y = "Number of Studies",
+       title = "Fig 17. AGB Reported by Area vs. by Species")
+```
+
+### Fig 18. Fig Curvas Alometricas
+
+Para a altura (H) usei uma equação altura-diâmetro pan-tropical de Feldpausch et al. 2012 para estimar H a partir do DAP.
+
+```{r}
+
+#| label: fig-curvas-alometricas
+#| fig-width: 10
+#| fig-height: 7
+#| warning: false
+
+# ============================================================
+# ALTURA ESTIMADA (Feldpausch et al. 2012 - pan-tropical)
+# Só válida para DBH >= 5 cm; abaixo disso usamos mínimo de 2m
+# ============================================================
+H_func <- function(dbh) {
+  h <- exp(0.893 - 0.0225 * log(dbh) + 0.503 * log(dbh)^2 - 0.0793 * log(dbh)^3)
+  pmax(h, 2)   # altura mínima de 2m para evitar NaN/negativos
+}
+
+rho_medio <- 0.6   # g/cm³ - densidade da madeira média tropical
+
+# Verificar H para diferentes DAPs
+cat("=== VERIFICAÇÃO DA FUNÇÃO DE ALTURA ===\n")
+for (d in c(1, 2, 5, 10, 20, 30, 50, 60)) {
+  cat(sprintf("DBH=%2.0f cm → H = %.2f m\n", d, H_func(d)))
+}
+
+# ============================================================
+# EQUAÇÕES CORRIGIDAS
+# ============================================================
+
+# 1. Chave et al. 2014 - equação pan-tropical COM altura
+# Fonte: Chave et al. (2014) Global Change Biology 20:3177-3190
+# AGB = 0.0673 × (ρ × DBH² × H)^0.976
+chave2014 <- function(dbh, rho = rho_medio) {
+  H <- H_func(dbh)
+  0.0673 * (rho * dbh^2 * H)^0.976
+}
+
+# 2. Chave et al. 2005 - modelo "moist forest" SEM altura (modelo II)
+# Fonte: Chave et al. (2005) Oecologia 145:87-99, Table 4, modelo "E"
+# ln(AGB) = -1.499 + 2.148×ln(D) + 0.207×ln(D)² - 0.0281×ln(D)³
+# Esta é a versão sem H, mais usada quando altura não está disponível
+chave2005 <- function(dbh, rho = rho_medio) {
+  # Versão com densidade da madeira (modelo "moist" com ρ):
+  # ln(AGB) = -2.977 + ln(ρ × DBH² × H) → precisa de H
+  # Versão SEM altura (mais citada):
+  exp(-1.499 + 2.148 * log(dbh) + 0.207 * log(dbh)^2 - 0.0281 * log(dbh)^3)
+}
+
+# 3. Brown 1997 - equação para florestas úmidas tropicais (apenas DBH)
+# Fonte: Brown (1997) FAO Forestry Paper 134
+# AGB = exp(-2.134 + 2.53 × ln(DBH))
+brown1997 <- function(dbh) {
+  exp(-2.134 + 2.53 * log(dbh))
+}
+
+# 4. Feldpausch et al. 2012 - pan-tropical COM altura
+# Fonte: Feldpausch et al. (2012) Global Change Biology 18:3174-3190
+# AGB = 0.0559 × (ρ × DBH² × H)
+feldpausch2012 <- function(dbh, rho = rho_medio) {
+  H <- H_func(dbh)
+  0.0559 * (rho * dbh^2 * H)
+}
+
+# 5. Ferez et al. 2015 - plantações tropicais no Brasil (Mata Atlântica)
+# Fonte: Ferez et al. (2015) Forest Ecology and Management 344:57-66
+# AGB = exp(-1.803 + 2.345 × ln(DBH))   ← parâmetros originais do artigo
+# NOTA: Brown 1997 = exp(-2.134 + 2.53×ln(D)) → expoentes similares mas
+# interceptos diferentes. Ferez foi calibrada para plantações jovens no Brasil,
+# por isso prediz MENOS biomassa que Brown para o mesmo DAP.
+ferez2015 <- function(dbh) {
+  exp(-1.803 + 2.345 * log(dbh))
+}
+
+# ============================================================
+# VERIFICAR VALORES EM PONTOS-CHAVE
+# ============================================================
+cat("\n=== VALORES DE AGB (kg/árvore) POR EQUAÇÃO ===\n")
+cat(sprintf("%-25s %8s %8s %8s %8s\n", "Equação", "DBH=5", "DBH=10", "DBH=20", "DBH=40"))
+cat(strrep("-", 60), "\n")
+eqs <- list(
+  "Chave 2014" = chave2014,
+  "Chave 2005" = chave2005,
+  "Brown 1997" = brown1997,
+  "Feldpausch 2012" = feldpausch2012,
+  "Ferez 2015" = ferez2015
+)
+for (nm in names(eqs)) {
+  vals <- sapply(c(5, 10, 20, 40), eqs[[nm]])
+  cat(sprintf("%-25s %8.1f %8.1f %8.1f %8.1f\n", nm, vals[1], vals[2], vals[3], vals[4]))
+}
+
+# ============================================================
+# GERAR CURVAS
+# ============================================================
+dbh_seq <- seq(2, 60, by = 0.5)
+
+df_curvas <- data.frame(
+  DBH = rep(dbh_seq, 5),
+  AGB = c(
+    sapply(dbh_seq, chave2014),
+    sapply(dbh_seq, chave2005),
+    sapply(dbh_seq, brown1997),
+    sapply(dbh_seq, feldpausch2012),
+    sapply(dbh_seq, ferez2015)
+  ),
+  Equation = rep(c(
+    "Chave et al. 2014 (with H)",
+    "Chave et al. 2005 (no H)",
+    "Brown 1997 (DBH only)",
+    "Feldpausch et al. 2012 (with H)",
+    "Ferez et al. 2015 (restoration)"
+  ), each = length(dbh_seq))
+)
+
+# Remover negativos/NaN antes de plotar
+df_curvas <- df_curvas %>% filter(!is.na(AGB) & AGB > 0 & is.finite(AGB))
+
+cat("\nLinhas no dataframe após limpeza:", nrow(df_curvas), "\n")
+cat("Range AGB:", round(min(df_curvas$AGB), 2), "a", round(max(df_curvas$AGB), 2), "kg\n")
+
+# ============================================================
+# GRÁFICO
+# ============================================================
+eq_colors <- c(
+  "Chave et al. 2014 (with H)"        = "#e41a1c",
+  "Chave et al. 2005 (no H)"          = "#377eb8",
+  "Brown 1997 (DBH only)"             = "#4daf4a",
+  "Feldpausch et al. 2012 (with H)"   = "#984ea3",
+  "Ferez et al. 2015 (restoration)"   = "#ff7f00"
+)
+
+eq_linetypes <- c(
+  "Chave et al. 2014 (with H)"        = "solid",
+  "Chave et al. 2005 (no H)"          = "dashed",
+  "Brown 1997 (DBH only)"             = "dotted",
+  "Feldpausch et al. 2012 (with H)"   = "dotdash",
+  "Ferez et al. 2015 (restoration)"   = "longdash"
+)
+
+g <- ggplot(df_curvas, aes(x = DBH, y = AGB, color = Equation, linetype = Equation)) +
+  geom_line(linewidth = 1.0) +
+  # Linha vertical: DAP mínimo mais comum na revisão (5 cm)
+  geom_vline(xintercept = 5, linetype = "dotted", color = "grey40", linewidth = 0.7) +
+  annotate("text", x = 5.5, y = Inf, vjust = 1.5, label = "Most common\nDBH min (5 cm)",
+           hjust = 0, size = 3.2, color = "grey40") +
+  scale_color_manual(values = eq_colors, name = "Allometric Equation") +
+  scale_linetype_manual(values = eq_linetypes, name = "Allometric Equation") +
+  scale_y_continuous(labels = comma, limits = c(0, NA)) +
+  scale_x_continuous(breaks = seq(0, 60, 10)) +
+  labs(
+    x = "DBH (cm)",
+    y = expression("AGB (kg tree"^{-1}*")"),
+    title = "Comparison of Allometric Equations Used in Tropical Forest Restoration Studies",
+    subtitle = expression(paste("Simulated curves using ", rho, " = 0.6 g cm"^{-3},
+                                " (mean tropical wood density); H estimated from DBH (Feldpausch et al. 2012)"))
+  ) +
+  theme_classic(base_size = 13) +
+  theme(
+    legend.position   = c(0.28, 0.72),
+    legend.background = element_rect(fill = "white", color = "grey80"),
+    legend.title      = element_text(face = "bold", size = 10),
+    legend.text       = element_text(size = 9),
+    plot.title        = element_text(face = "bold", size = 13),
+    plot.subtitle     = element_text(color = "grey40", size = 9)
+  )
+
+g
+cat("\nGráfico salvo!\n")
+```
+
+...
+
+```{r}
+# ============================================================
+# GRÁFICO COM ZOOM (DBH 0 a 20 cm)
+# ============================================================
+
+# Filtramos os dados para que o eixo Y se ajuste aos valores até 20 cm
+df_zoom <- df_curvas %>% filter(DBH <= 20)
+
+g_zoom <- ggplot(df_zoom, aes(x = DBH, y = AGB, color = Equation, linetype = Equation)) +
+  geom_line(linewidth = 1.0) +
+  # Linha vertical: DAP mínimo
+  geom_vline(xintercept = 5, linetype = "dotted", color = "grey40", linewidth = 0.7) +
+  # Anotação com altura dinâmica baseada no novo Y máximo
+  annotate("text", x = 5.5, y = max(df_zoom$AGB) * 0.9, label = "Most common\nDBH min (5 cm)",
+           hjust = 0, size = 3.2, color = "grey40") +
+  scale_color_manual(values = eq_colors, name = "Allometric Equation") +
+  scale_linetype_manual(values = eq_linetypes, name = "Allometric Equation") +
+  scale_y_continuous(labels = scales::comma, limits = c(0, NA)) +
+  # Eixo X ajustado de 0 a 20, pulando de 2 em 2 para melhor visualização
+  scale_x_continuous(breaks = seq(0, 20, 2), limits = c(0, 20)) +
+  labs(
+    x = "DBH (cm)",
+    y = expression("AGB (kg tree"^{-1}*")"),
+    title = "Comparison of Allometric Equations (Zoom: 0 to 20 cm)",
+    subtitle = expression(paste("Simulated curves using ", rho, " = 0.6 g cm"^{-3},
+                                " (mean tropical wood density)"))
+  ) +
+  theme_classic(base_size = 13) +
+  theme(
+    # Legenda reposicionada para se adequar à nova curva
+    legend.position   = c(0.30, 0.75),
+    legend.background = element_rect(fill = "white", color = "grey80"),
+    legend.title      = element_text(face = "bold", size = 10),
+    legend.text       = element_text(size = 9),
+    plot.title        = element_text(face = "bold", size = 13),
+    plot.subtitle     = element_text(color = "grey40", size = 9)
+  )
+
+g_zoom
+cat("\nGráfico com zoom (0-20 cm) salvo!\n") q
+```
+
+...
+
+```{r}
+# ============================================================
+# GRÁFICO COM ZOOM (DBH 0 a 10 cm)
+# ============================================================
+
+# Filtramos os dados para que o eixo Y se ajuste perfeitamente aos valores menores
+df_zoom <- df_curvas %>% filter(DBH <= 10)
+
+g_zoom <- ggplot(df_zoom, aes(x = DBH, y = AGB, color = Equation, linetype = Equation)) +
+  geom_line(linewidth = 1.0) +
+  # Linha vertical: DAP mínimo
+  geom_vline(xintercept = 5, linetype = "dotted", color = "grey40", linewidth = 0.7) +
+  # Ajustei a posição do Y da anotação para ficar proporcional à nova escala
+  annotate("text", x = 5.2, y = max(df_zoom$AGB) * 0.9, label = "Most common\nDBH min (5 cm)",
+           hjust = 0, size = 3.2, color = "grey40") +
+  scale_color_manual(values = eq_colors, name = "Allometric Equation") +
+  scale_linetype_manual(values = eq_linetypes, name = "Allometric Equation") +
+  scale_y_continuous(labels = scales::comma, limits = c(0, NA)) +
+  # Eixo X ajustado de 0 a 10, pulando de 1 em 1 para melhor visualização
+  scale_x_continuous(breaks = seq(0, 10, 1), limits = c(0, 10)) +
+  labs(
+    x = "DBH (cm)",
+    y = expression("AGB (kg tree"^{-1}*")"),
+    title = "Comparison of Allometric Equations (Zoom: 0 to 10 cm)",
+    subtitle = expression(paste("Simulated curves using ", rho, " = 0.6 g cm"^{-3},
+                                " (mean tropical wood density)"))
+  ) +
+  theme_classic(base_size = 13) +
+  theme(
+    # A legenda foi levemente reposicionada para não cobrir as linhas que sobem rapidamente
+    legend.position   = c(0.35, 0.75),
+    legend.background = element_rect(fill = "white", color = "grey80"),
+    legend.title      = element_text(face = "bold", size = 10),
+    legend.text       = element_text(size = 9),
+    plot.title        = element_text(face = "bold", size = 13),
+    plot.subtitle     = element_text(color = "grey40", size = 9)
+  )
+
+g_zoom
+cat("\nGráfico com zoom salvo!\n")
+```
+
+...
+
+```{r}
+# ============================================================
+# GRÁFICO COM ZOOM EXTREMO (DBH 0 a 6 cm)
+# ============================================================
+
+# Filtramos os dados para valores até 6 cm
+df_zoom <- df_curvas %>% filter(DBH <= 6)
+# Começando de 0.5 cm em vez de 2 cm
+dbh_seq <- seq(0.5, 60, by = 0.5)
+g_zoom <- ggplot(df_zoom, aes(x = DBH, y = AGB, color = Equation, linetype = Equation)) +
+  geom_line(linewidth = 1.0) +
+  # Linha vertical: DAP mínimo
+  geom_vline(xintercept = 5, linetype = "dotted", color = "grey40", linewidth = 0.7) +
+  # Anotação: Movida para a ESQUERDA da linha (x=4.8, hjust=1) para não cortar na borda do gráfico
+  annotate("text", x = 4.8, y = max(df_zoom$AGB) * 0.9, label = "Most common\nDBH min (5 cm)",
+           hjust = 1, size = 3.2, color = "grey40") +
+  scale_color_manual(values = eq_colors, name = "Allometric Equation") +
+  scale_linetype_manual(values = eq_linetypes, name = "Allometric Equation") +
+  scale_y_continuous(labels = scales::comma, limits = c(0, NA)) +
+  # Eixo X ajustado de 0 a 6, pulando de 1 em 1
+  scale_x_continuous(breaks = seq(0, 6, 1), limits = c(0, 6)) +
+  labs(
+    x = "DBH (cm)",
+    y = expression("AGB (kg tree"^{-1}*")"),
+    title = "Comparison of Allometric Equations (Extreme Zoom: 0 to 6 cm)",
+    subtitle = expression(paste("Simulated curves using ", rho, " = 0.6 g cm"^{-3},
+                                " (mean tropical wood density)"))
+  ) +
+  theme_classic(base_size = 13) +
+  theme(
+    # Legenda reposicionada
+    legend.position   = c(0.35, 0.75),
+    legend.background = element_rect(fill = "white", color = "grey80"),
+    legend.title      = element_text(face = "bold", size = 10),
+    legend.text       = element_text(size = 9),
+    plot.title        = element_text(face = "bold", size = 13),
+    plot.subtitle     = element_text(color = "grey40", size = 9)
+  )
+
+g_zoom
+cat("\nGráfico com zoom extremo (0-6 cm) salvo!\n")
+```

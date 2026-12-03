@@ -1,0 +1,35 @@
+# R / RStudio
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Quarto / knitr outputs (regenerate from .qmd)
+qmd/*_files/
+qmd/*.html
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.swp
+*~
+
+# Secrets
+.env
+.env.*
+credentials.json
+
+# RESOLVE Ecoregions 2017 shapefile (large; keep locally under data/references/ecoregions2017/)
+data/references/ecoregions2017/*.shp
+data/references/ecoregions2017/*.shx
+data/references/ecoregions2017/*.dbf
+data/references/ecoregions2017/*.prj
+data/references/ecoregions2017/*.cpg
+data/references/ecoregions2017/*.zip
+
+# WorldClim 2.1 rasters (large; download via scripts/fill_env_from_coords.py)
+data/references/worldclim/*.tif
+data/references/worldclim/*.zip
+data/references/env_lookup_cache.json

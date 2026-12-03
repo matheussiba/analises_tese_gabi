@@ -1,0 +1,4081 @@
+---
+title: "Systematic Review: Selected Figures"
+author: "Gabriela Albuquerque"
+subtitle: "n = 114 included studies"
+date: today
+format:
+  pptx:
+    reference-doc: template-rs.pptx
+    fig-format: png
+    fig-dpi: 600
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+required <- c(
+  "readr", "dplyr", "tidyr", "stringr", "forcats", "purrr", "tibble",
+  "ggplot2", "scales", "viridis", "maps", "patchwork", "sf", "ggspatial",  "ggtext",
+  "ggalluvial", "ggvenn", "gridExtra", "eulerr", "ggplotify", "ggrepel", "tidytext"
+)
+for (pkg in required) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    install.packages(pkg, repos = "https://cloud.r-project.org")
+  }
+}
+library(readr); library(dplyr); library(tidyr); library(stringr)
+library(forcats); library(purrr); library(tibble); library(ggplot2); library(scales)
+library(viridis); library(maps); library(patchwork); library(sf); library(ggspatial);library(ggtext)
+library(ggalluvial); library(ggvenn); library(gridExtra); library(grid); library(gtable)
+library(eulerr); library(ggplotify); library(ggrepel); library(tidytext)
+
+PATH_DATA       <- "../data/extraction-rs-gabi-clean.csv"
+PATH_ECOREGIONS <- "../data/references/ecoregions2017/ecoregions_tropical_subtropical_simplified.geojson"
+
+ACCENT  <- "#1B3A5B"
+OK_BLUE <- "#2C5BA0"
+OK_RED  <- "#C04A2B"
+OK_TEAL <- "#3F8F8A"
+
+theme_pub <- function(base_size = 12) {
+  theme_minimal(base_size = base_size, base_family = "sans") +
+    theme(
+      plot.title.position   = "plot",
+      plot.margin           = margin(t = 4, r = 12, b = 4, l = 6),
+      axis.title            = element_text(face = "plain", color = "grey20"),
+      axis.text             = element_text(color = "grey25"),
+      axis.title.x          = element_text(margin = margin(t = 8)),
+      axis.title.y          = element_text(margin = margin(r = 8)),
+      panel.grid.major.y    = element_line(color = "grey92", linewidth = 0.4),
+      panel.grid.major.x    = element_blank(),
+      panel.grid.minor      = element_blank(),
+      legend.position       = "bottom",
+      legend.title          = element_text(face = "bold", size = rel(0.85)),
+      legend.text           = element_text(size = rel(0.80)),
+      legend.key.height     = unit(8, "pt"),
+      strip.text            = element_text(face = "bold", color = "grey15"),
+      plot.tag              = element_text(face = "bold", size = 13, color = ACCENT),
+      plot.caption          = element_text(face = "bold", size = rel(0.78),
+                                            color = ACCENT, hjust = 1,
+                                            margin = margin(t = 6)),
+      plot.caption.position = "plot"
+    )
+}
+theme_set(theme_pub())
+
+# Helper: standard "n" caption placed OUTSIDE the plot panel (bottom-right),
+# so the number of studies/points behind each chart is always visible on the
+# slide itself (not only in the speaker notes).
+n_caption <- function(n, of = NULL, unit = "studies") {
+  if (is.null(of)) sprintf("n = %d %s", n, unit)
+  else sprintf("n = %d of %d %s", n, of, unit)
+}
+
+pal_biome <- c(
+  "Tropical & Subtropical Moist Broadleaf Forests"            = "#0B4F25",
+  "Tropical & Subtropical Dry Broadleaf Forests"              = "#D49E2A",
+  "Tropical & Subtropical Coniferous Forests"                 = "#9BCB7D",
+  "Tropical & Subtropical Grasslands, Savannas & Shrublands"  = "#E07A24"
+)
+pal_biome_short <- c(
+  "Trop. & Subtrop. Moist Broadleaf Forests" = "#0B4F25",
+  "Trop. & Subtrop. Dry Broadleaf Forests"   = "#D49E2A",
+  "Trop. & Subtrop. Savannas & Shrublands"   = "#E07A24",
+  "Trop. & Subtrop. Coniferous Forests"      = "#9BCB7D",
+  "Deserts & Xeric Shrublands"               = "#A05A2C",
+  "Mediterranean Forests & Scrub"            = "#3F8F8A",
+  "Montane Grasslands & Shrublands"          = "#6A4C9C",
+  "Temperate Broadleaf & Mixed Forests"      = "#2C5BA0",
+  "Mixed (multi-biome)"                      = "#9C9C9C"
+)
+pal_biomass_method <- c(
+  "Allometric equation from literature" = "#2C5BA0",
+  "Equation development through destructive harvesting" = "#C04A2B",
+  "Allometric equations combined with destructive sampling for specific pools" = "#E8A219",
+  "Assessed through wood volume" = "#0E8A6E",
+  "Destructive harvesting with proportional extrapolation" = "#6A4C9C"
+)
+# Shared restoration-method colours used across the deck (map, bars, AGB
+# trajectories, etc.): plantings = dark green, naturally regenerating = lime,
+# both strategies = purple.
+COL_ACTIVE  <- "#1B7A3E"
+COL_PASSIVE <- "#B8D94C"
+COL_BOTH    <- "#6A4C9C"
+# Darker forest green for Old Growth Forests (equation-origin charts).
+COL_CONSERVED <- "#0B4F25"
+# Canonical `method` labels (match the CSV):
+#   Naturally regenerating forests | Restoration plantings | Both
+# Named-vector order = legend / stack bottom -> top for bars.
+pal_method <- c(
+  "Naturally regenerating forests" = COL_PASSIVE,
+  "Restoration plantings"          = COL_ACTIVE,
+  "Both"                           = COL_BOTH
+)
+pal_method_label <- function(x) {
+  dplyr::recode(as.character(x),
+    "passive"                     = "Naturally regenerating forests",
+    "secondary forests"           = "Naturally regenerating forests",
+    "passive restoration"         = "Naturally regenerating forests",
+    "active"                      = "Restoration plantings",
+    "active restoration"          = "Restoration plantings",
+    "active and passive"          = "Both",
+    "both restoration strategies" = "Both",
+    "Both restoration strategies" = "Both",
+    .default = as.character(x)
+  )
+}
+# Collapse raw `method` onto the three CSV labels above (keeps legacy aliases).
+merge_method <- function(x) {
+  s <- str_to_lower(str_trim(coalesce(as.character(x), "")))
+  case_when(
+    s %in% c("naturally regenerating forests", "passive",
+             "secondary forests", "passive restoration") ~ "Naturally regenerating forests",
+    s %in% c("restoration plantings", "active",
+             "active restoration")                       ~ "Restoration plantings",
+    s %in% c("both", "active and passive",
+             "both restoration strategies")              ~ "Both",
+    !nzchar(s)                                           ~ NA_character_,
+    TRUE                                                 ~ NA_character_
+  )
+}
+
+is_blank <- function(x) is.na(x) | !nzchar(str_trim(as.character(x)))
+na_token <- function(x) {
+  s <- str_to_lower(str_trim(coalesce(as.character(x), "")))
+  is.na(x) | s == "" | s == "na" | s == "n/a"
+}
+first_number <- function(x) {
+  m <- str_extract(as.character(x), "-?\\d+(?:[\\.,]\\d+)?")
+  as.numeric(str_replace(m, ",", "."))
+}
+mean_range_or_first <- function(x) {
+  s <- as.character(x)
+  if (is.na(s) || !nzchar(s)) return(NA_real_)
+  s <- str_replace(s, ",", ".")
+  m <- str_match(s, "(\\d+(?:\\.\\d+)?)\\s*(?:to|a|\\u2013|-)\\s*(\\d+(?:\\.\\d+)?)")
+  if (!is.na(m[1, 1])) return(mean(c(as.numeric(m[1, 2]), as.numeric(m[1, 3]))))
+  first_number(s)
+}
+single_country <- function(x) {
+  x <- str_trim(x); x <- str_replace(x, ";.*$", "")
+  str_replace(x, " and .*$", "")
+}
+short_biome <- function(x) {
+  x <- str_trim(x)
+  case_when(
+    is_blank(x) ~ NA_character_,
+    str_detect(x, ";") ~ "Mixed (multi-biome)",
+    str_detect(x, "Tropical & Subtropical Moist") ~ "Trop. & Subtrop. Moist Broadleaf Forests",
+    str_detect(x, "Tropical & Subtropical Dry") ~ "Trop. & Subtrop. Dry Broadleaf Forests",
+    str_detect(x, "Tropical & Subtropical Grasslands") ~ "Trop. & Subtrop. Savannas & Shrublands",
+    str_detect(x, "Tropical & Subtropical Conif") ~ "Trop. & Subtrop. Coniferous Forests",
+    str_detect(x, "Deserts") ~ "Deserts & Xeric Shrublands",
+    str_detect(x, "Mediterranean") ~ "Mediterranean Forests & Scrub",
+    str_detect(x, "Montane Grasslands") ~ "Montane Grasslands & Shrublands",
+    str_detect(x, "Temperate Broadleaf") ~ "Temperate Broadleaf & Mixed Forests",
+    TRUE ~ x
+  )
+}
+std_biomass_method <- function(x) {
+  # Prefer the exact CSV label; only fall back for legacy synonyms.
+  # "proportional extrapolation" MUST be matched before the generic
+  # "destructive" branch, otherwise those studies are swallowed by
+  # "Equation development through destructive harvesting".
+  s <- str_trim(coalesce(x, ""))
+  s_l <- str_to_lower(s)
+  case_when(
+    !nzchar(s_l) | s_l %in% c("na", "n/a") ~ NA_character_,
+    s %in% names(pal_biomass_method) ~ s,
+    str_detect(s_l, "combined with destructive") ~
+      "Allometric equations combined with destructive sampling for specific pools",
+    str_detect(s_l, "wood volume|geometric volume") ~
+      "Assessed through wood volume",
+    str_detect(s_l, "literature") ~
+      "Allometric equation from literature",
+    str_detect(s_l, "proportional (scaling|extrapolation)") ~
+      "Destructive harvesting with proportional extrapolation",
+    str_detect(s_l, "equation development|destructive") ~
+      "Equation development through destructive harvesting",
+    TRUE ~ s
+  )
+}
+mention_table <- function(values, drop_blank = TRUE) {
+  out <- values %>% str_split(";") %>% unlist() %>% str_trim()
+  if (drop_blank) out <- out[nzchar(out)]
+  tibble(category = out) %>% count(category, sort = TRUE)
+}
+sort_ids <- function(x) {
+  x <- x[!is.na(x) & nzchar(x)]
+  num <- suppressWarnings(as.numeric(x))
+  x[order(is.na(num), num, x)]
+}
+
+raw <- read_csv(
+  PATH_DATA, show_col_types = FALSE,
+  col_types = cols(.default = col_character()),
+  locale = locale(encoding = "UTF-8")
+) %>%
+  mutate(across(everything(), ~ ifelse(is.na(.x), "", .x))) %>%
+  mutate(status_final = ifelse(nzchar(str_trim(status_final)),
+                               str_trim(status_final), "missing"))
+
+dados <- raw %>% filter(tolower(status_final) == "yes")
+n_studies <- nrow(dados)
+
+dados <- dados %>%
+  mutate(
+    country_clean = single_country(country),
+    biome_short   = short_biome(biome),
+    pub_year      = suppressWarnings(as.integer(pub_year_std)),
+    precip_mm     = suppressWarnings(as.numeric(str_replace(
+                       str_extract(precipitation_year_mm_std, "\\d+(?:[\\.,]\\d+)?"), ",", "."))),
+    temp_c        = suppressWarnings(as.numeric(str_replace(
+                       str_extract(mean_temperature_celcius_std, "-?\\d+(?:[\\.,]\\d+)?"), ",", "."))),
+    elev_m        = suppressWarnings(as.numeric(str_replace(
+                       str_extract(mean_elevation_m_std, "-?\\d+(?:[\\.,]\\d+)?"), ",", "."))),
+    age_num       = vapply(restoration_age_years_std, mean_range_or_first, numeric(1)),
+    agb_num       = vapply(AGB_estimate_ton_per_ha_std, mean_range_or_first, numeric(1)),
+    sampled_m2    = vapply(.data[["total area sampled/ site (m2)"]], function(x) {
+                       if (is_blank(x)) return(NA_real_)
+                       parts <- str_trim(str_split(x, ";")[[1]])
+                       nums  <- suppressWarnings(as.numeric(str_replace(
+                         str_extract(parts, "\\d+(?:[\\.,]\\d+)?"), ",", ".")))
+                       if (all(is.na(nums))) NA_real_ else sum(nums, na.rm = TRUE)
+                     }, numeric(1)),
+    # Parse restored area from the RAW column with unit awareness (ha / km2 / m2).
+    # Pure numeric / ";"-separated cells are treated as m2. Free-text prose
+    # without an explicit area unit is left as NA (avoids e.g. "27 fragmentos" -> 27).
+    restored_m2   = vapply(total_area_restored_m2_raw, function(x) {
+                       if (is_blank(x)) return(NA_real_)
+                       s <- str_to_lower(str_replace_all(x, ",", "."))
+                       s <- str_replace_all(s, "\u00a0", " ")
+                       # Explicit hectares
+                       ha <- str_match_all(s, "(\\d+(?:\\.\\d+)?)\\s*ha\\b")[[1]]
+                       if (nrow(ha) > 0)
+                         return(sum(as.numeric(ha[, 2]), na.rm = TRUE) * 10000)
+                       # Explicit km2
+                       km <- str_match_all(s, "(\\d+(?:\\.\\d+)?)\\s*km\\s*[2\u00b2]?")[[1]]
+                       if (nrow(km) > 0)
+                         return(sum(as.numeric(km[, 2]), na.rm = TRUE) * 1e6)
+                       # Explicit m2
+                       m2 <- str_match_all(s, "(\\d+(?:\\.\\d+)?)\\s*m\\s*[2\u00b2]")[[1]]
+                       if (nrow(m2) > 0)
+                         return(sum(as.numeric(m2[, 2]), na.rm = TRUE))
+                       # Pure numeric / semicolon list -> assume m2
+                       if (str_detect(str_trim(x), "^[\\d\\s,.;]+$")) {
+                         parts <- str_trim(str_split(x, ";")[[1]])
+                         nums  <- suppressWarnings(as.numeric(str_replace(parts, ",", ".")))
+                         if (!all(is.na(nums))) return(sum(nums, na.rm = TRUE))
+                       }
+                       NA_real_
+                     }, numeric(1)),
+    restored_ha   = restored_m2 / 10000,
+    sampled_ha    = sampled_m2 / 10000,
+    pct_sampled   = ifelse(!is.na(sampled_m2) & !is.na(restored_m2) & restored_m2 > 0,
+                           100 * sampled_m2 / restored_m2, NA_real_),
+    biomass_method = std_biomass_method(`method for biomass assessment`),
+    method         = merge_method(method)
+  )
+
+# Sampling intensity % provided in the sheet (authoritative for the >=80% rule)
+if ("Divisao" %in% names(dados)) {
+  dados$divisao_pct <- suppressWarnings(as.numeric(str_replace_all(
+    str_replace_all(str_trim(dados$Divisao), "%", ""), ",", ".")))
+} else {
+  dados$divisao_pct <- NA_real_
+}
+
+# --- Chave (2004) error typology --------------------------------------------
+# Four exclusive sources of uncertainty in AGB estimates:
+# (1) tree measurement; (2) allometric model choice; (3) within-plot sampling;
+# (4) representativeness of a plot network at landscape scale.
+pal_chave <- c(
+  "Type 1 \u2014 Measurement"            = "#3F8F8A",
+  "Type 2 \u2014 Allometric model"       = "#C04A2B",
+  "Type 3 \u2014 Within-plot sampling"   = "#E8A219",
+  "Type 4 \u2014 Landscape / among-plot" = "#2C5BA0",
+  "Multiple"                             = "#6A4C9C",
+  "Not reported"                         = "grey75"
+)
+map_chave_error <- function(err_type, reported) {
+  rep <- str_trim(coalesce(reported, ""))
+  et  <- str_to_lower(str_trim(coalesce(err_type, "")))
+  case_when(
+    rep == "No" | !nzchar(rep)                          ~ "Not reported",
+    str_detect(et, "multiple")                          ~ "Multiple",
+    str_detect(et, "type\\s*1|measurement")             ~ "Type 1 \u2014 Measurement",
+    str_detect(et, "type\\s*2|allometric|model")        ~ "Type 2 \u2014 Allometric model",
+    str_detect(et, "type\\s*3|within[- ]plot")          ~ "Type 3 \u2014 Within-plot sampling",
+    str_detect(et, "type\\s*4|among[- ]plot|landscape") ~ "Type 4 \u2014 Landscape / among-plot",
+    TRUE                                                ~ "Multiple"
+  )
+}
+
+# --- Equation scope: the original CSV classes -------------------------------
+# `method for biomass assessment` is kept exactly as extracted (5 classes),
+# with the same colours used by the age x biomass-method slide.
+pal_eq_scope <- pal_biomass_method
+map_eq_scope <- function(method) {
+  s <- str_trim(coalesce(method, ""))
+  ifelse(nzchar(s), std_biomass_method(s), NA_character_)
+}
+
+# --- Equation provenance: source vegetation and spatial match ---------------
+# Two extraction columns describing WHERE the allometric equation came from,
+# kept with their exact CSV classes (no grouping):
+#   `equations developed from restored, conserved or secondary forests areas`
+#   `same region of the experiment`
+# Levels are ordered from "closest to the restoration site" to "farthest".
+pal_eq_source <- c(
+  "Restoration plantings"            = COL_ACTIVE,
+  "Naturally regenerating forests"   = COL_PASSIVE,
+  "Old Growth Forests"               = COL_CONSERVED,
+  "Multiple origins"                 = "#9C9C9C"
+)
+# Raw CSV values remapped to the display names used in F2/F3/provenance.
+map_eq_source <- function(x) {
+  s <- str_to_lower(str_trim(coalesce(as.character(x), "")))
+  case_when(
+    na_token(x) | !nzchar(s)      ~ NA_character_,
+    s == "restored"               ~ "Restoration plantings",
+    s == "secondary forests"      ~ "Naturally regenerating forests",
+    s == "conserved"              ~ "Old Growth Forests",
+    s == "more than one equation" ~ "Multiple origins",
+    TRUE                          ~ NA_character_
+  )
+}
+pal_eq_region <- c(
+  "same area"              = "#1B3A5B",
+  "same biome"             = "#2C5BA0",
+  "same country"           = "#3F8F8A",
+  "same continent"         = "#E8A219",
+  "global"                 = "#C04A2B",
+  "more than one equation" = "#9C9C9C"
+)
+clean_class <- function(x) {
+  s <- str_to_lower(str_trim(coalesce(as.character(x), "")))
+  ifelse(na_token(x), NA_character_, s)
+}
+
+# First numeric token of a messy error / AGB cell ("4.4; 2.2" -> 4.4).
+# Text-only cells ("Graphically reported", "Different unit") stay NA.
+first_num_cell <- function(x) {
+  s <- str_trim(coalesce(as.character(x), ""))
+  if (!nzchar(s)) return(NA_real_)
+  if (str_detect(str_to_lower(s), "graphic|different unit|not reported")) return(NA_real_)
+  suppressWarnings(as.numeric(str_extract(str_replace_all(s, ",", "."), "\\d+(?:\\.\\d+)?")))
+}
+
+dados <- dados %>%
+  mutate(
+    error_chave   = factor(map_chave_error(Error_Type, Reported_AGB_AGC_Error),
+                           levels = names(pal_chave)),
+    eq_scope      = factor(map_eq_scope(`method for biomass assessment`),
+                           levels = names(pal_eq_scope)),
+    eq_source_area = factor(
+      map_eq_source(`equations developed from restored, conserved or secondary forests areas`),
+      levels = names(pal_eq_source)),
+    eq_region_match = factor(clean_class(`same region of the experiment`),
+                             levels = names(pal_eq_region)),
+    abs_err_num   = vapply(Absolute_Error_Mg_ha, first_num_cell, numeric(1)),
+    rel_err_num   = vapply(Relative_Error_Percent, first_num_cell, numeric(1)),
+    # Standardized Error_Metric label -- kept EXACTLY as extracted (no
+    # collapsing) because Standard error / Standard deviation / 95% CI /
+    # Range / etc. are NOT the same statistic and must never be pooled
+    # together as if they were comparable magnitudes of "the error".
+    error_metric_std = str_trim(coalesce(Error_Metric, "")),
+    error_metric_std = ifelse(nzchar(error_metric_std), error_metric_std, NA_character_),
+    reports_error = Reported_AGB_AGC_Error %in%
+      c("Yes, for AGB", "Yes, for AGC", "Yes, for both")
+  )
+
+# --- Put every convertible error onto ONE common scale: Standard error ------
+# Standard error, Standard deviation and a 95% confidence interval are all
+# related to the same underlying precision, just scaled differently:
+#   SE = SD / sqrt(n)                (n = replicates behind the mean)
+#   SE = (95% CI half-width) / 1.96  (normal approximation)
+# Pooling them untransformed -- as an early version of these figures did --
+# is wrong, because SD is typically ~sqrt(n) times larger than SE.
+#
+# The values come from the DEDICATED standardized columns, never from the
+# free-text `Absolute_Error_Mg_ha` (which mixes AGB and AGC in one cell and
+# does not say which statistic each number is):
+#   AGB_SE_std / AGB_SD_std / `AGB_95% Confidence Interval_std`
+#   AGC_SE_std / AGC_SD_std / `AGC_95% Confidence Interval_std`
+# AGC values (error AND estimate) are converted to a biomass basis with the
+# IPCC carbon fraction (C = biomass x 0.47), which brings in the studies that
+# only report carbon. For the RELATIVE error the factor cancels out, so the
+# choice of 0.47 only affects the absolute-error axis.
+CARBON_FRACTION <- 0.47
+
+# Cells are frequently ";"-separated per site/age, so we always take the FIRST
+# entry, consistently for error, estimate and n -- they then all describe the
+# same site. Ranges ("40-64") are averaged.
+first_part_num <- function(x) {
+  s <- str_trim(coalesce(as.character(x), ""))
+  if (!nzchar(s)) return(NA_real_)
+  mean_range_or_first(str_trim(str_split(s, ";")[[1]][1]))
+}
+# The CI columns hold EITHER the full interval ("78.46-152.46", half-width =
+# (hi - lo)/2) OR a single +/- value that is already the half-width.
+ci_half_width <- function(x) {
+  s <- str_trim(coalesce(as.character(x), ""))
+  if (!nzchar(s)) return(NA_real_)
+  s <- str_replace_all(str_trim(str_split(s, ";")[[1]][1]), ",", ".")
+  m <- str_match(s, "(\\d+(?:\\.\\d+)?)\\s*(?:to|\u2013|\u2014|-)\\s*(\\d+(?:\\.\\d+)?)")
+  if (!is.na(m[1, 1])) return((as.numeric(m[1, 3]) - as.numeric(m[1, 2])) / 2)
+  first_number(s)
+}
+col_num <- function(col) vapply(dados[[col]], first_part_num, numeric(1))
+col_ci  <- function(col) vapply(dados[[col]], ci_half_width, numeric(1))
+
+agb_est <- col_num("AGB_estimate_ton_per_ha_std")
+agc_est <- col_num("AGC_estimate_ton_per_ha_std")
+agb_se  <- col_num("AGB_SE_std");  agc_se <- col_num("AGC_SE_std")
+agb_sd  <- col_num("AGB_SD_std");  agc_sd <- col_num("AGC_SD_std")
+agb_ci  <- col_ci("AGB_95% Confidence Interval_std")
+agc_ci  <- col_ci("AGC_95% Confidence Interval_std")
+
+# n = number of replicates the mean +/- error was computed over. The extraction
+# column `n areas (restored) evaluated` is the direct source; it agrees with
+# (area sampled / plot size) in 21 of the 22 SD studies where both exist, and
+# additionally covers studies with no sampled-area value (e.g. id 182).
+n_areas_eval    <- col_num("n areas (restored) evaluated")
+plot_size_first <- col_num("plot size (m2)")
+sampled_first   <- col_num("total area sampled/ site (m2)")
+n_plots_derived <- sampled_first / plot_size_first
+n_eff_error <- ifelse(!is.na(n_areas_eval) & n_areas_eval > 1, n_areas_eval,
+                      ifelse(!is.na(n_plots_derived) & n_plots_derived > 1,
+                             n_plots_derived, NA_real_))
+
+# Mean biomass used by the error figures: AGB when extracted, otherwise the
+# reported AGC put on a biomass basis. (`agb_num` above is left untouched, so
+# the AGB-trajectory figures keep using AGB as extracted.)
+agb_for_err     <- ifelse(!is.na(agb_est), agb_est, agc_est / CARBON_FRACTION)
+agb_for_err_src <- ifelse(!is.na(agb_est), "AGB as extracted",
+                          ifelse(!is.na(agc_est), "AGC / 0.47", NA_character_))
+
+# Error on the SE scale, taken from the pool whose estimate we are using, so
+# error and biomass always refer to the same quantity. Within a pool the
+# preference is SE > 95% CI > SD, because each extra step adds assumptions.
+se_scale <- function(se, ci, sd, n, fac) {
+  case_when(
+    !is.na(se) ~ se * fac,
+    !is.na(ci) ~ ci * fac / 1.96,
+    !is.na(sd) & !is.na(n) & n > 1 ~ sd * fac / sqrt(n),
+    TRUE ~ NA_real_
+  )
+}
+se_label <- function(se, ci, sd, n, pool) {
+  case_when(
+    !is.na(se) ~ paste0("SE (", pool, ")"),
+    !is.na(ci) ~ paste0("95% CI / 1.96 (", pool, ")"),
+    !is.na(sd) & !is.na(n) & n > 1 ~ paste0("SD / sqrt(n) (", pool, ")"),
+    !is.na(sd) ~ paste0("SD but no usable n (", pool, ")"),
+    TRUE ~ NA_character_
+  )
+}
+raw_value <- function(se, ci, sd) {
+  case_when(!is.na(se) ~ se, !is.na(ci) ~ ci, !is.na(sd) ~ sd, TRUE ~ NA_real_)
+}
+use_agb  <- !is.na(agb_est)
+err_agb  <- se_scale(agb_se, agb_ci, agb_sd, n_eff_error, 1)
+err_agc  <- se_scale(agc_se, agc_ci, agc_sd, n_eff_error, 1 / CARBON_FRACTION)
+lab_agb  <- se_label(agb_se, agb_ci, agb_sd, n_eff_error, "AGB")
+lab_agc  <- se_label(agc_se, agc_ci, agc_sd, n_eff_error, "AGC")
+raw_agb  <- raw_value(agb_se, agb_ci, agb_sd)
+raw_agc  <- raw_value(agc_se, agc_ci, agc_sd)
+# Studies reporting both: use AGB (no carbon conversion); fall back to AGC.
+err_se_std <- ifelse(use_agb & !is.na(err_agb), err_agb,
+                     ifelse(use_agb, NA_real_, err_agc))
+err_se_src <- ifelse(use_agb & !is.na(err_agb), lab_agb,
+                     ifelse(use_agb, lab_agb, lab_agc))
+err_raw    <- ifelse(use_agb, raw_agb, raw_agc)
+
+dados <- dados %>%
+  mutate(
+    plot_size_first = plot_size_first,
+    sampled_first   = sampled_first,
+    n_areas_eval    = n_areas_eval,
+    n_eff_error     = n_eff_error,
+    agb_for_err     = agb_for_err,
+    agb_for_err_src = agb_for_err_src,
+    err_se_std      = err_se_std,
+    err_se_src      = err_se_src,
+    err_raw         = err_raw,   # value as extracted, before the SE conversion
+    # Standardized relative error: standardized error (SE scale) as a % of the
+    # study's mean biomass -- NOT the raw, sparse and metric-heterogeneous
+    # `Relative_Error_Percent` column.
+    rel_se_std  = ifelse(!is.na(err_se_std) & !is.na(agb_for_err) & agb_for_err > 0,
+                        100 * err_se_std / agb_for_err, NA_real_),
+    # A standard error above half of the mean means the extracted error and
+    # estimate cannot be describing the same quantity (e.g. id a050, whose
+    # AGC_SE_std list is not aligned with AGC_estimate_ton_per_ha_std) or the
+    # dispersion is so large that the mean is meaningless (id 198, SD 3.97 for
+    # a mean of 2.65). These are flagged for re-extraction, not plotted.
+    err_implausible = !is.na(rel_se_std) & rel_se_std > 50
+  )
+
+parse_first_coord <- function(text) {
+  if (is_blank(text)) return(c(NA_real_, NA_real_))
+  first <- str_split(text, ";")[[1]][1]
+  nums  <- str_extract_all(first, "-?\\d+(?:\\.\\d+)?")[[1]]
+  if (length(nums) < 2) return(c(NA_real_, NA_real_))
+  as.numeric(nums[1:2])
+}
+coords <- t(vapply(dados$coordinates_dd_std, parse_first_coord, numeric(2)))
+dados$lat <- coords[, 1]
+dados$lon <- coords[, 2]
+
+# --- Per-observation (long) view for chronosequence figures -----------------
+expand_vectors <- function(df, vec_cols) {
+  vec_cols <- intersect(vec_cols, names(df))
+  if (length(vec_cols) == 0) {
+    df$obs_idx <- 1L
+    return(df)
+  }
+  static_cols <- setdiff(names(df), vec_cols)
+  out_list <- vector("list", nrow(df))
+  for (i in seq_len(nrow(df))) {
+    row <- df[i, , drop = FALSE]
+    splits <- lapply(vec_cols, function(c) {
+      v <- as.character(row[[c]])
+      if (is.na(v) || !nzchar(v)) return(NA_character_)
+      parts <- str_trim(str_split(v, ";")[[1]])
+      parts[!nzchar(parts)] <- NA_character_
+      parts
+    })
+    names(splits) <- vec_cols
+    n_max <- max(vapply(splits, length, integer(1)))
+    splits <- lapply(splits, function(v) {
+      if (length(v) == n_max)        v
+      else if (length(v) == 1)        rep(v, n_max)
+      else                            c(v, rep(NA_character_, n_max - length(v)))
+    })
+    static <- as.list(row[static_cols])
+    static <- lapply(static, function(x) rep(x, n_max))
+    out_list[[i]] <- as_tibble(c(static, splits,
+                                 list(obs_idx = seq_len(n_max))))
+  }
+  bind_rows(out_list)
+}
+
+parse_num <- function(x) {
+  s <- str_replace(as.character(x), ",", ".")
+  m <- str_extract(s, "-?\\d+(?:\\.\\d+)?")
+  suppressWarnings(as.numeric(m))
+}
+
+vec_cols_slides <- c(
+  "restoration_age_years_std", "AGB_estimate_ton_per_ha_std",
+  "total area sampled/ site (m2)", "allometric_equation_reference_std"
+)
+vec_cols_slides <- intersect(vec_cols_slides, names(dados))
+dados_long <- expand_vectors(dados, vec_cols_slides) %>%
+  mutate(
+    age_obs     = ifelse(na_token(restoration_age_years_std),
+                         NA_real_, parse_num(restoration_age_years_std)),
+    agb_obs     = ifelse(na_token(AGB_estimate_ton_per_ha_std),
+                         NA_real_, parse_num(AGB_estimate_ton_per_ha_std)),
+    sampled_obs = ifelse(na_token(.data[["total area sampled/ site (m2)"]]),
+                         NA_real_, parse_num(.data[["total area sampled/ site (m2)"]]))
+  )
+n_obs <- nrow(dados_long)
+
+
+# --- plot_ages_new: expand to individual plots (age + method) ----------------
+# Formats: "17 (9x)"; "5 (10x)p; 5 (5x)n"; "3; 3; 4"; "2,95 (35x)".
+# Frequency (nx) optional; repeated ages count as separate plots.
+# For method == "Both": suffix p = Restoration plantings, n = Naturally regenerating.
+# NA tokens / unparseable tokens are dropped (not imputed).
+parse_plot_ages_new <- function(text, method) {
+  empty <- tibble(age = numeric(), method_plot = character())
+  if (is_blank(text) || na_token(text)) return(empty)
+  method <- as.character(method)
+  if (length(method) != 1L || is.na(method) || !nzchar(method)) return(empty)
+
+  tokens <- str_trim(str_split(as.character(text), ";")[[1]])
+  tokens <- tokens[nzchar(tokens)]
+  if (!length(tokens)) return(empty)
+
+  # Drop explicit NA tokens before regex (e.g. "NA (5x)")
+  tokens <- tokens[!str_detect(str_to_lower(tokens), "^na\\b")]
+  if (!length(tokens)) return(empty)
+
+  m <- str_match(
+    tokens,
+    "^(\\d+(?:[.,]\\d+)?)\\s*(?:\\(\\s*(\\d+)\\s*x\\s*\\))?\\s*([pPnN])?\\s*$"
+  )
+  ok <- !is.na(m[, 1])
+  if (!any(ok)) return(empty)
+  m <- m[ok, , drop = FALSE]
+
+  age  <- suppressWarnings(as.numeric(str_replace(m[, 2], ",", ".")))
+  freq <- ifelse(is.na(m[, 3]) | !nzchar(m[, 3]), 1L, as.integer(m[, 3]))
+  suf  <- str_to_lower(dplyr::coalesce(m[, 4], ""))
+
+  if (identical(method, "Both")) {
+    method_plot <- dplyr::case_when(
+      suf == "p" ~ "Restoration plantings",
+      suf == "n" ~ "Naturally regenerating forests",
+      TRUE       ~ NA_character_
+    )
+  } else {
+    method_plot <- rep(method, length(age))
+  }
+
+  keep <- !is.na(age) & age >= 0 & !is.na(method_plot) & !is.na(freq) & freq > 0
+  if (!any(keep)) return(empty)
+
+  tibble(
+    age         = rep(age[keep], times = freq[keep]),
+    method_plot = rep(method_plot[keep], times = freq[keep])
+  )
+}
+
+df_plot_ages <- dados %>%
+  filter(!is_blank(plot_ages_new), !na_token(plot_ages_new), !is.na(method)) %>%
+  transmute(id, method, plot_ages_new) %>%
+  mutate(parsed = purrr::map2(plot_ages_new, method, parse_plot_ages_new)) %>%
+  select(id, parsed) %>%
+  tidyr::unnest(parsed) %>%
+  rename(method = method_plot)
+
+
+# Top-N equations within each group (for faceted bar charts)
+per_group_top <- function(df, top_n = 8) {
+  totals <- df %>%
+    group_by(group_var) %>%
+    summarise(group_total = n_distinct(id), .groups = "drop") %>%
+    arrange(desc(group_total))
+  df %>%
+    group_by(group_var, equation) %>%
+    summarise(n = n_distinct(id), .groups = "drop") %>%
+    arrange(desc(n)) %>%
+    group_by(group_var) %>%
+    slice_max(order_by = n, n = top_n, with_ties = FALSE) %>%
+    ungroup() %>%
+    left_join(totals, by = "group_var") %>%
+    mutate(
+      panel = paste0(stringr::str_wrap(as.character(group_var), width = 28),
+                     "\n(n = ", group_total, ")"),
+      panel = fct_reorder(panel, -group_total)
+    )
+}
+plot_per_group <- function(df, fig_title, fig_subtitle = NULL, ncol = 2,
+                            fig_caption = NULL) {
+  ggplot(df, aes(x = n, y = tidytext::reorder_within(equation, n, panel),
+                 fill = panel)) +
+    geom_col(width = 0.78, show.legend = FALSE) +
+    geom_text(aes(label = n), hjust = -0.18, size = 2.8, color = "grey25") +
+    tidytext::scale_y_reordered() +
+    facet_wrap(~ panel, ncol = ncol, scales = "free") +
+    scale_fill_viridis_d(option = "D", begin = 0.15, end = 0.85) +
+    scale_x_continuous(expand = expansion(mult = c(0, 0.30)),
+                       breaks = scales::pretty_breaks(3)) +
+    labs(title = fig_title, subtitle = fig_subtitle,
+         x = "Number of studies", y = NULL,
+         caption = fig_caption) +
+    theme(panel.grid.major.y = element_blank(),
+          axis.text.y  = element_text(size = rel(0.72)),
+          strip.text   = element_text(size = rel(0.85), lineheight = 1.1,
+                                      margin = margin(t = 5, b = 5)),
+          strip.clip   = "off")
+}
+
+# --- Helper for the speaker-note observations --------------------------------
+fmt_excl <- function(ids) {
+  ids <- sort_ids(ids)
+  if (!length(ids)) sprintf("none (all %d shown)", n_studies)
+  else sprintf("n = %d (%s)", length(ids), paste(ids, collapse = ", "))
+}
+# "yes" detector for inclusion columns (cell starts with "yes", not "no")
+yn <- function(x) {
+  s <- str_to_lower(coalesce(x, ""))
+  ifelse(str_detect(s, "^yes") & !str_detect(s, "^no"), "Y", "N")
+}
+
+# --- Verification tables (rendered as images) --------------------------------
+# Frequency table (value -> count) with a TOTAL row; all columns as character.
+ftab <- function(x, lab = "Value") {
+  x <- ifelse(is.na(x) | !nzchar(str_trim(as.character(x))), "(blank)", as.character(x))
+  d <- tibble(v = x) %>% count(v, name = "n") %>% arrange(desc(n))
+  out <- tibble(!!lab := d$v, n = as.character(d$n))
+  bind_rows(out, tibble(!!lab := "TOTAL", n = as.character(sum(d$n))))
+}
+# Frequency table with an extra mapping column (e.g. Venn Y/N, or class label)
+ftab_map <- function(x, mapfun, lab = "Value", map_lab = "Used as") {
+  x <- ifelse(is.na(x) | !nzchar(str_trim(as.character(x))), "(blank)", as.character(x))
+  d <- tibble(v = x) %>% count(v, name = "n") %>%
+    mutate(m = mapfun(v)) %>% arrange(m, desc(n))
+  out <- tibble(!!lab := d$v, !!map_lab := d$m, n = as.character(d$n))
+  bind_rows(out, tibble(!!lab := "TOTAL", !!map_lab := "", n = as.character(sum(d$n))))
+}
+# Reshape a 2-column freq table into `k` side-by-side (value, n) blocks
+wide_freq <- function(tb, k) {
+  nm <- names(tb); n <- nrow(tb); per <- ceiling(n / k); pad <- per * k - n
+  if (pad > 0) {
+    add <- as.data.frame(matrix("", pad, ncol(tb)), stringsAsFactors = FALSE)
+    names(add) <- nm; tb <- rbind(tb, add)
+  }
+  out <- do.call(cbind, lapply(seq_len(k),
+            function(j) tb[((j - 1) * per + 1):(j * per), , drop = FALSE]))
+  colnames(out) <- rep(nm, k); out
+}
+# A titled table grob, top-anchored; long tables are widened into `nsplit` blocks
+tgrob <- function(tb, title, nsplit = 1, fs = 8) {
+  if (nsplit > 1 && nrow(tb) > nsplit) tb <- wide_freq(tb, nsplit)
+  th <- gridExtra::ttheme_minimal(
+    base_size = fs,
+    core    = list(fg_params = list(hjust = 0, x = 0.05),
+                   bg_params = list(fill = c("grey98", "white"))),
+    colhead = list(fg_params = list(fontface = "bold", col = "#1B3A5B"),
+                   bg_params = list(fill = "grey92")))
+  g <- gridExtra::tableGrob(tb, rows = NULL, theme = th)
+  # add a top margin row + a title row spanning all columns (inside the gtable)
+  g <- gtable::gtable_add_rows(g, heights = grid::unit(c(1.6, 1.7), "lines"), pos = 0)
+  g <- gtable::gtable_add_grob(g, grid::textGrob(title,
+         gp = grid::gpar(fontface = "bold", fontsize = fs + 1, col = "#1B3A5B")),
+         t = 2, l = 1, r = ncol(g))
+  # anchor the whole table to the top of whatever cell it is placed in
+  grid::grobTree(g, vp = grid::viewport(y = 1, just = "top", height = grid::grobHeight(g)))
+}
+# split a ";"-separated column into its trimmed non-blank parts (mentions)
+split_parts <- function(x, drop = character(0)) {
+  p <- unlist(str_split(x, ";")); p <- str_trim(p)
+  p <- p[nzchar(p) & !(p %in% drop)]
+  p
+}
+# Same as split_parts(), but de-duplicated WITHIN each cell, so a study that
+# lists the same equation more than once (or repeats it across its own
+# ";"-aligned observations) still counts as a single mention.
+split_parts_unique <- function(x, drop = character(0)) {
+  unlist(lapply(x, function(cell) {
+    q <- str_trim(str_split(coalesce(as.character(cell), ""), ";")[[1]])
+    q <- q[nzchar(q) & !(q %in% drop)]
+    unique(q)
+  }))
+}
+
+src_col <- if ("previous_land_use_classes" %in% names(dados))
+  "previous_land_use_classes" else "previous_land_use_std"
+eq_col  <- if ("allometric_equation_reference_std" %in% names(dados))
+  "allometric_equation_reference_std" else "allometric equation reference"
+eq_ok   <- !is_blank(dados[[eq_col]]) &
+  !dados[[eq_col]] %in% c("Not reported", "Destructive method")
+
+eq_origin_col <- "equations developed from restored, conserved or secondary forests areas"
+clean_origin <- function(x) {
+  s <- str_to_lower(str_trim(coalesce(x, "")))
+  case_when(
+    s %in% c("", "na")             ~ "Not informed",
+    str_detect(s, "more than one") ~ "Multiple origins",
+    str_detect(s, "restored")      ~ "Restoration plantings",
+    str_detect(s, "secondary")     ~ "Naturally regenerating forests",
+    str_detect(s, "conserved")     ~ "Old Growth Forests",
+    TRUE                            ~ "Other"
+  )
+}
+```
+
+# Overview of the published studies
+
+```{r}
+#| label: slide-1-overview
+#| fig-width: 11.5
+#| fig-height: 6.6
+
+df_a <- dados %>%
+  filter(!is.na(lat), !is.na(lon)) %>%
+  mutate(method = factor(method, levels = names(pal_method)))
+
+theme_map <- function() {
+  theme_pub() +
+    theme(
+      axis.title.x     = element_blank(),
+      axis.title.y     = element_blank(),
+      axis.text        = element_blank(),
+      axis.ticks       = element_blank(),
+
+      panel.grid.major = element_line(
+        color = "grey85",
+        linewidth = 0.25,
+        linetype = "dashed"
+      ),
+      panel.grid.minor = element_blank(),
+
+      panel.background = element_rect(
+        fill = "white",
+        color = NA
+      ),
+
+      panel.border = element_rect(
+        color = "grey20",
+        fill = NA,
+        linewidth = 0.9
+      ),
+
+      # --- legenda agora embaixo, centralizada e horizontal ---
+      legend.position = c(0.5, 0.03),
+      legend.justification = c(0.5, 0),
+      legend.direction = "horizontal",
+      legend.box = "horizontal",
+      legend.background     = element_blank(),
+      legend.margin         = margin(t = 4, b = 0),
+      legend.spacing.x      = unit(8, "pt"),
+      legend.text           = element_text(size = rel(0.72)),
+      legend.title          = element_text(size = rel(0.80))
+    )
+}
+
+eco <- tryCatch(
+  suppressWarnings(st_read(PATH_ECOREGIONS, quiet = TRUE)),
+  error = function(e) NULL
+)
+
+world <- map_data("world")
+
+map_xlim <- c(-115, 160)
+map_ylim <- c(-40, 35)
+
+lon_breaks <- seq(-120, 160, by = 30)
+lat_breaks <- seq(-40, 35, by = 15)
+
+p_a <- ggplot() +
+  geom_polygon(
+    data = world,
+    aes(x = long, y = lat, group = group),
+    fill = "grey97",
+    color = NA
+  )
+
+if (!is.null(eco)) {
+  p_a <- p_a +
+    geom_sf(
+      data = eco,
+      fill = "grey88",
+      color = NA,
+      alpha = 1
+    )
+}
+
+p_a <- p_a +
+  geom_polygon(
+    data = world,
+    aes(x = long, y = lat, group = group),
+    fill = NA,
+    color = "grey60",
+    linewidth = 0.18
+  ) +
+  geom_point(
+    data = df_a,
+    aes(x = lon, y = lat),
+    color = "white",
+    size = 3.0,
+    alpha = 0.9
+  ) +
+  geom_point(
+    data = df_a,
+    aes(x = lon, y = lat, color = method),
+    size = 2.1,
+    alpha = 0.95
+  ) +
+  scale_color_manual(
+    values = pal_method,
+    name = "Restoration method",
+    labels = pal_method_label,
+    drop = FALSE,
+    guide = guide_legend(
+      order = 1,
+      nrow = 1,                       # <-- legenda em linha única (horizontal)
+      override.aes = list(size = 4)
+    )
+  ) +
+  annotation_scale(
+    location = "bl",
+    width_hint = 0.18,
+    style = "bar",
+    text_cex = 0.5,
+    line_width = 0.5,
+    height = unit(0.12, "cm"),
+    pad_x = unit(0.3, "cm"),
+    pad_y = unit(0.3, "cm")
+  ) +
+  annotation_north_arrow(
+    location = "tr",
+    which_north = "true",
+    height = unit(0.6, "cm"),
+    width = unit(0.6, "cm"),
+    pad_x = unit(0.2, "cm"),
+    pad_y = unit(0.2, "cm"),
+    style = north_arrow_minimal(
+      line_width = 0.5,
+      text_size = 6
+    )
+  ) +
+  coord_sf(
+    xlim = map_xlim,
+    ylim = map_ylim,
+    expand = FALSE,
+    default_crs = sf::st_crs(4326)
+  ) +
+  scale_x_continuous(
+    breaks = lon_breaks,
+    labels = function(x) sprintf("%d°", x)
+  ) +
+  scale_y_continuous(
+    breaks = lat_breaks,
+    labels = function(y) sprintf("%d°", y)
+  ) +
+  labs(
+    tag = "(a)",                      # <-- letra entre parênteses
+    x = NULL,
+    y = NULL
+  ) +
+  theme_map()
+
+df_b <- dados %>%
+  filter(!is.na(pub_year)) %>%
+  count(pub_year) %>%
+  # anos sem nenhum estudo publicado entram com n = 0 (em vez de "sumirem" da série):
+  # a barra do acumulado repete o valor do ano anterior (plateau, sem gap) e a
+  # linha anual cai para 0 nesse ano, em vez de "pular" ligando os dois anos vizinhos
+  tidyr::complete(pub_year = full_seq(pub_year, 1), fill = list(n = 0)) %>%
+  arrange(pub_year) %>%
+  mutate(cum = cumsum(n))                      # acumulado (barras, eixo esquerdo)
+
+yr_min <- min(df_b$pub_year); yr_max <- max(df_b$pub_year)
+yr_breaks <- seq(yr_min, yr_max, by = 1)
+
+# rótulos apenas nos múltiplos de 5
+yr_labels <- ifelse(yr_breaks %% 5 == 0, as.character(yr_breaks), "")
+
+# ticks "negrito" nos múltiplos de 5 (sobrepostos aos ticks finos do tema)
+ticks_major <- tibble(pub_year = yr_breaks[yr_breaks %% 5 == 0])
+
+# eixo esquerdo (acumulado): breaks fixos de 25 em 25, sempre incluindo o 0
+cum_breaks <- seq(0, ceiling(max(df_b$cum) / 25) * 25, by = 25)
+tick_len   <- max(cum_breaks) * 0.045         # comprimento do tick negrito (unid. do eixo esquerdo)
+
+# fator de escala fixo: cada 25 unidades do acumulado (eixo esquerdo)
+# equivalem a 2 unidades no eixo anual (eixo direito) -> 0,25,50,75... / 0,2,4,6...
+sec_factor  <- 12.5
+sec_breaks  <- cum_breaks / sec_factor
+
+BAR_FILL  <- "#DCDCDC"   # barras (acumulado) — cinza claro
+LINE_COL  <- "#E1A100"   # linha (contagem anual) — laranja/dourado
+
+p_b <- ggplot(df_b, aes(x = pub_year)) +
+  geom_col(aes(y = cum), fill = BAR_FILL, color = "grey55",
+           linewidth = 0.15, width = 1) +
+  geom_line(aes(y = n * sec_factor), color = LINE_COL, linewidth = 1) +
+  # tick "negrito" (major) nos múltiplos de 5 -- desenhado abaixo de y = 0
+  # (fora da janela visível [0, max]); usamos coord_cartesian(ylim=..., clip
+  # = "off") em vez de scale_y_continuous(limits=...) para isso, porque
+  # "limits" no scale descarta (censura) qualquer geometria fora do range
+  # ANTES do clip ser aplicado -- o que cortava o segmento inteiro, deixando-o
+  # do mesmo tamanho dos ticks finos. `coord_cartesian` só recorta a JANELA
+  # visível, então o pedaço do tick abaixo de 0 "sangra" para a margem
+  geom_segment(
+    data = ticks_major,
+    aes(x = pub_year, xend = pub_year, y = 0, yend = -tick_len),
+    inherit.aes = FALSE, color = "grey20", linewidth = 0.7
+  ) +
+  scale_x_continuous(breaks = yr_breaks, labels = yr_labels) +
+  scale_y_continuous(
+    name     = "Cumulative number of studies",
+    breaks   = cum_breaks,
+    labels   = function(x) as.character(round(x)),
+    expand   = expansion(mult = c(0, 0.04)),
+    sec.axis = sec_axis(~ . / sec_factor, name = "Number of studies",
+                         breaks = sec_breaks,
+                         labels = function(x) as.character(round(x)))
+  ) +
+  coord_cartesian(ylim = c(0, max(cum_breaks)), clip = "off") +
+  labs(tag = "(b)", x = NULL) +
+  theme(
+    # ticks finos (minor) em TODOS os anos, a cargo do tema
+    axis.ticks.x         = element_line(color = "grey75", linewidth = 0.25),
+    axis.ticks.length.x  = unit(2.5, "pt"),
+    axis.text.x          = element_text(size = rel(0.85), color = "grey25", face = "bold"),
+    axis.title.y.left    = element_text(color = "grey20"),
+    axis.text.y.left     = element_text(color = "grey20"),
+    axis.title.y.right   = element_text(color = LINE_COL),
+    axis.text.y.right    = element_text(color = LINE_COL)
+  )
+
+df_c <- dados %>%
+  filter(!is_blank(country_clean)) %>%
+  count(country_clean, sort = TRUE) %>%
+  slice_head(n = 10)
+
+p_c <- ggplot(df_c, aes(x = fct_reorder(country_clean, n, .desc = TRUE), y = n)) +
+  geom_col(aes(fill = n), width = 0.72, show.legend = FALSE) +
+  geom_text(aes(label = n), vjust = -0.4, size = 2.8, color = "grey25") +
+  scale_fill_viridis_c(option = "G", direction = -1, begin = 0.15, end = 0.92) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.14))) +
+  labs(tag = "(c)", x = NULL, y = "Number of studies") +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, size = rel(0.78))
+  )
+
+# --- (a) ocupa mais altura → enche quase toda a largura ---
+design <- "
+AAAA
+AAAA
+AAAA
+BBCC
+BBCC
+"
+p_a + p_b + p_c + plot_layout(design = design) +
+  plot_annotation(caption = sprintf(
+    "(a) n = %d geolocated  |  (b) n = %d with year  |  (c) n = %d with biome  (of %d studies)",
+    sum(!is.na(dados$lat) & !is.na(dados$lon)),
+    sum(!is.na(dados$pub_year)),
+    sum(!is.na(dados$biome_short)),
+    n_studies
+  )) &
+  theme(plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **Columns:** (a) `coordinates_dd_std`, `method` (restoration method), `biome` (RESOLVE Ecoregions 2017); (b) `pub_year_std`; (c) `biome`
+- **Rule:** (a) first lon/lat pair, points coloured by restoration method; (b) light-grey bars (no gap between years) = cumulative number of studies (left axis, fixed breaks every 25, always including 0); orange line (no point markers) = number of studies published per year (right axis, breaks fixed every 2, aligned 1:1 with each 25-unit gridline of the left axis); (c) `;`-multi-biome cells → "Mixed"
+- **n studies:** (a) `r sum(!is.na(dados$lat) & !is.na(dados$lon))` geolocated · (b) `r sum(!is.na(dados$pub_year))` with year · (c) `r sum(!is.na(dados$biome_short))` with biome — of `r n_studies`
+- **Not represented (IDs):** (a) `r fmt_excl(dados$id[is.na(dados$lat) | is.na(dados$lon)])`; (b) `r fmt_excl(dados$id[is.na(dados$pub_year)])`; (c) `r fmt_excl(dados$id[is.na(dados$biome_short)])`
+:::
+
+# Study context: geography, countries and restoration age
+
+```{r}
+#| label: slide-1b-context-abc
+#| fig-width: 11.5
+#| fig-height: 6.6
+
+# Same visual language as slide-1-overview: no panel titles, full-width map
+# with north arrow + scale, shared method legend outside the map.
+
+# --- (a) Map (match overview styling) ----------------------------------------
+if (!exists("world")) world <- map_data("world")
+df_ctx_map <- dados %>%
+  filter(!is.na(lat), !is.na(lon), !is.na(method)) %>%
+  mutate(method = factor(method, levels = names(pal_method)))
+
+p_ctx_a <- ggplot() +
+  geom_polygon(data = world, aes(x = long, y = lat, group = group),
+               fill = "grey97", color = NA)
+
+if (exists("eco") && !is.null(eco)) {
+  p_ctx_a <- p_ctx_a +
+    geom_sf(data = eco, fill = "grey88", color = NA, alpha = 1)
+}
+
+p_ctx_a <- p_ctx_a +
+  geom_polygon(data = world, aes(x = long, y = lat, group = group),
+               fill = NA, color = "grey60", linewidth = 0.18) +
+  geom_point(data = df_ctx_map, aes(x = lon, y = lat),
+             color = "white", size = 3.0, alpha = 0.9) +
+  geom_point(data = df_ctx_map, aes(x = lon, y = lat, color = method),
+             size = 2.1, alpha = 0.95) +
+  scale_color_manual(
+    values = pal_method,
+    name   = "Restoration method",
+    labels = pal_method_label,
+    drop   = FALSE,
+    guide  = guide_legend(order = 1, nrow = 1, override.aes = list(size = 4))
+  ) +
+  annotation_scale(
+    location = "bl", width_hint = 0.18, style = "bar",
+    text_cex = 0.5, line_width = 0.5, height = unit(0.12, "cm"),
+    pad_x = unit(0.3, "cm"), pad_y = unit(0.3, "cm")
+  ) +
+  annotation_north_arrow(
+    location = "tr", which_north = "true",
+    height = unit(0.6, "cm"), width = unit(0.6, "cm"),
+    pad_x = unit(0.2, "cm"), pad_y = unit(0.2, "cm"),
+    style = north_arrow_minimal(line_width = 0.5, text_size = 6)
+  ) +
+  coord_sf(xlim = map_xlim, ylim = map_ylim, expand = FALSE,
+           default_crs = sf::st_crs(4326)) +
+  scale_x_continuous(breaks = lon_breaks,
+                     labels = function(x) sprintf("%d\u00b0", x)) +
+  scale_y_continuous(breaks = lat_breaks,
+                     labels = function(y) sprintf("%d\u00b0", y)) +
+  labs(tag = "(a)", x = NULL, y = NULL) +
+  theme_map() +
+  # Legend OUTSIDE the map (shared cue for panels b and c), unlike slide 2.
+  theme(
+    legend.position      = "bottom",
+    legend.justification = "center",
+    legend.direction     = "horizontal",
+    legend.background    = element_blank(),
+    legend.margin        = margin(t = 2, b = 0),
+    legend.spacing.x     = unit(8, "pt"),
+    legend.text          = element_text(size = rel(0.72)),
+    legend.title         = element_text(size = rel(0.80))
+  )
+
+# Stack order bottom -> top (and left -> right in b):
+#   Naturally regenerating forests, then Restoration plantings, then Both.
+method_stack_levels <- c(
+  "Naturally regenerating forests",
+  "Restoration plantings",
+  "Both"
+)
+
+# --- (b) Top countries, stacked by restoration strategy ----------------------
+top_countries <- dados %>%
+  filter(!is_blank(country_clean), !is.na(method)) %>%
+  count(country_clean, sort = TRUE) %>%
+  slice_head(n = 10) %>%
+  pull(country_clean)
+
+df_ctx_cty <- dados %>%
+  filter(country_clean %in% top_countries, !is.na(method)) %>%
+  mutate(
+    method  = factor(method, levels = method_stack_levels),
+    country = factor(country_clean, levels = rev(top_countries))
+  ) %>%
+  count(country, method, .drop = FALSE)
+
+df_ctx_cty_tot <- df_ctx_cty %>%
+  group_by(country) %>%
+  summarise(n_tot = sum(n), .groups = "drop")
+
+p_ctx_b <- ggplot(df_ctx_cty, aes(x = n, y = country, fill = method)) +
+  geom_col(width = 0.72, color = "white", linewidth = 0.25, show.legend = FALSE,
+           position = position_stack(reverse = TRUE)) +
+  geom_text(data = df_ctx_cty_tot,
+            aes(x = n_tot, y = country, label = n_tot),
+            inherit.aes = FALSE, hjust = -0.25, size = 2.7, color = "grey25") +
+  scale_fill_manual(values = pal_method, drop = FALSE, guide = "none") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.14)),
+                     breaks = scales::pretty_breaks(4)) +
+  labs(tag = "(b)", x = "Number of studies", y = NULL) +
+  theme(
+    plot.tag           = element_text(face = "bold", size = 11),
+    axis.text.y        = element_text(size = rel(0.85)),
+    panel.grid.major.y = element_blank(),
+    plot.margin        = margin(4, 8, 4, 4)
+  )
+
+# --- (c) Plot-age histogram from plot_ages_new ----------
+# Each expanded plot is assigned active/passive (p/n suffixes dissolve "Both").
+# Stack bottom -> top: Naturally regenerating forests, then Restoration plantings.
+age_breaks_c <- seq(0, 50, by = 5)
+df_ctx_age <- df_plot_ages %>%
+  filter(!is.na(age), !is.na(method)) %>%
+  mutate(
+    method   = factor(method, levels = c(
+      "Naturally regenerating forests", "Restoration plantings")),
+    age_plot = pmin(age, 50),
+    age_bin  = cut(age_plot, breaks = age_breaks_c, include.lowest = TRUE,
+                   right = TRUE)
+  )
+
+age_bin_mids <- tibble(
+  mid = (age_breaks_c[-length(age_breaks_c)] + age_breaks_c[-1]) / 2,
+  age_bin = factor(levels(df_ctx_age$age_bin), levels = levels(df_ctx_age$age_bin))
+)
+
+df_age_stack <- df_ctx_age %>%
+  count(age_bin, method, name = "n", .drop = FALSE) %>%
+  left_join(age_bin_mids, by = "age_bin")
+
+df_age_tot <- df_ctx_age %>%
+  count(age_bin, name = "n_plots") %>%
+  left_join(age_bin_mids, by = "age_bin")
+
+n_age_obs     <- nrow(df_ctx_age)
+age_min       <- min(df_ctx_age$age)
+age_max       <- max(df_ctx_age$age)
+n_age_6_15    <- sum(df_ctx_age$age >= 6 & df_ctx_age$age <= 15)
+pct_age_6_15  <- round(100 * n_age_6_15 / n_age_obs, 1)
+n_studies_age <- n_distinct(df_ctx_age$id)
+n_age_over50  <- sum(df_ctx_age$age > 50)
+
+p_ctx_c <- ggplot() +
+  geom_col(data = df_age_stack,
+           aes(x = mid, y = n, fill = method),
+           width = 4.2, color = "white", linewidth = 0.2, show.legend = FALSE,
+           position = position_stack(reverse = TRUE)) +
+  geom_text(data = df_age_tot,
+            aes(x = mid, y = n_plots, label = n_plots),
+            vjust = -0.35, size = 2.6, color = "grey25") +
+  scale_fill_manual(values = pal_method, drop = FALSE, guide = "none") +
+  scale_x_continuous(
+    breaks = seq(0, 50, by = 5),
+    labels = c(as.character(seq(0, 45, by = 5)), "50+"),
+    expand = expansion(mult = c(0.01, 0.02))
+  ) +
+  scale_y_continuous(
+    name = "Number of plots",
+    expand = expansion(mult = c(0, 0.16)),
+    breaks = scales::pretty_breaks(4)
+  ) +
+  labs(tag = "(c)", x = "Restoration age (years)") +
+  theme(
+    plot.tag = element_text(face = "bold", size = 11),
+    plot.margin = margin(4, 6, 4, 4)
+  )
+
+design_ctx <- "
+AAAA
+AAAA
+AAAA
+BBCC
+BBCC
+"
+p_ctx_a + p_ctx_b + p_ctx_c +
+  plot_layout(design = design_ctx, guides = "collect") +
+  plot_annotation(
+    caption = sprintf(
+      paste0(
+        "(a) n = %d geolocated  |  (b) top 10 countries (n = %d)  |  ",
+        "(c) age %.2g\u2013%d yr; n = %d plots from %d of %d studies",
+        if (n_age_over50 > 0)
+          sprintf(" (%d plots > 50 yr in 50+ bin)", n_age_over50) else ""
+      ),
+      nrow(df_ctx_map),
+      sum(df_ctx_cty$n),
+      age_min, as.integer(age_max),
+      n_age_obs, n_studies_age, n_studies
+    )
+  ) &
+  theme(
+    legend.position = "bottom",
+    plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                 hjust = 1, margin = margin(t = 6))
+  )
+```
+
+::: {.notes}
+- **Purpose:** context panel quantifying country composition by restoration strategy and the age distribution of restored stands (map alone is weak for that)
+- **(a) Columns:** `coordinates_dd_std`, `method` — same map styling as slide 2 (north arrow, scale, full-width); shared legend outside the map
+- **(b) Columns:** `country`, `method` — top 10 countries; stacked bars = Restoration plantings / Naturally regenerating forests / Both restoration strategies
+- **(c) Columns:** `plot_ages_new` (plot-level ages; `(nx)` frequencies; `p`/`n` suffixes assign active/passive), stack bottom to top: Naturally regenerating / Restoration plantings; totals above bars; ages > 50 pooled in 50+
+- **Exact age numbers for the text:** range = `r sprintf("%.2g", age_min)`–`r as.integer(age_max)` years; **`r n_age_6_15` of `r n_age_obs` plots (`r pct_age_6_15`%) fall between 6 and 15 years**, from `r n_studies_age` of `r n_studies` studies with `plot_ages_new`
+:::
+
+# Biomass method to equation origin (refined flow diagram)
+
+```{r}
+#| label: slide-5b-sankey-refined
+#| fig-width: 13
+#| fig-height: 9.5
+
+# Display labels for the biomass-method nodes (wrapped). Keys follow the
+# current CSV classes in `method for biomass assessment` / pal_biomass_method.
+# Order = decreasing frequency in the data (dynamic), so new CSV classes appear
+# automatically when they exist in pal_biomass_method.
+A_labels <- c(
+  "Allometric equation from literature" =
+    "Allometric equation\nfrom literature",
+  "Equation development through destructive harvesting" =
+    "Eq. development through\ndestructive sampling",
+  "Allometric equations combined with destructive sampling for specific pools" =
+    "Allometric equations combined\nwith destructive sampling",
+  "Assessed through wood volume" =
+    "Volume-based conversion",
+  "Destructive harvesting with proportional extrapolation" =
+    "Destructive sampling with\nproportional extrapolation"
+)
+# Keep only classes that actually occur; order by frequency (most common on top)
+A_order <- dados %>%
+  filter(!is.na(biomass_method), nzchar(as.character(biomass_method))) %>%
+  count(biomass_method, sort = TRUE) %>%
+  pull(biomass_method) %>%
+  as.character()
+# Any class in the data missing from A_labels gets a wrapped fallback label
+missing_lab <- setdiff(A_order, names(A_labels))
+if (length(missing_lab)) {
+  A_labels <- c(A_labels,
+                setNames(vapply(missing_lab, function(x) str_wrap(x, 22), character(1)),
+                         missing_lab))
+}
+
+# Origin (B) only applies when the study used a literature / combined equation.
+# Purely local methods (destructive development, wood volume, proportional
+# scaling) map to "Not Applied".
+origin_relevant <- c(
+  "Allometric equation from literature",
+  "Allometric equations combined with destructive sampling for specific pools"
+)
+
+sankey_counts <- dados %>%
+  transmute(
+    A = biomass_method,
+    B = clean_origin(.data[[eq_origin_col]])
+  ) %>%
+  filter(!is.na(A), A %in% A_order) %>%
+  mutate(
+    B = ifelse(A %in% origin_relevant, B, "Not applicable"),
+    B = ifelse(B %in% c("Not informed", "Other"), "Not applicable", B)
+  ) %>%
+  count(A, B, name = "freq") %>%
+  mutate(
+    A = factor(A_labels[A], levels = A_labels[A_order]),
+    # B labels from clean_origin(): Old Growth / Naturally regenerating /
+    # Restoration plantings / Multiple origins (+ Not applicable here).
+    B = factor(
+      B,
+      levels = c(
+        "Old Growth Forests",
+        "Naturally regenerating forests",
+        "Restoration plantings",
+        "Multiple origins",
+        "Not applicable"
+      )
+    )
+  )
+
+pal_biomass_method2 <- setNames(
+  unname(pal_biomass_method[A_order]),
+  A_labels[A_order]
+)
+# fill any missing colour with grey
+pal_biomass_method2[is.na(pal_biomass_method2)] <- "grey60"
+
+total_n <- sum(sankey_counts$freq)
+
+# A hand-built alternative to the ggalluvial diagram above: smooth (sigmoid)
+# ribbons instead of straight-edged alluvia. Nodes keep the SAME logical
+# top-to-bottom order as the previous slide (so flows barely cross: the two
+# "destructive"/"volume" methods sit at the bottom of column A, right next to
+# "Not Applied" at the bottom of column B). Node labels sit centred on their
+# own block by default and are nudged with a small, DETERMINISTIC 1-D
+# collision resolver (not a force-directed layout) only when two labels would
+# otherwise overlap -- this keeps every label as close as possible to its own
+# colour block instead of drifting toward a neighbour.
+smoothstep <- function(s) 3 * s^2 - 2 * s^3
+
+make_ribbon <- function(x0, x1, yA_bot, yA_top, yB_bot, yB_top, n = 80) {
+  xs   <- seq(x0, x1, length.out = n)
+  ease <- smoothstep((xs - x0) / (x1 - x0))
+  top    <- yA_top + (yB_top - yA_top) * ease
+  bottom <- yA_bot + (yB_bot - yA_bot) * ease
+  tibble(x = c(xs, rev(xs)), y = c(top, rev(bottom)))
+}
+
+count_lines <- function(x) lengths(gregexpr("\n", x)) + 1
+
+# Deterministic 1-D label-collision resolver: keeps every label at its
+# natural ("mid") position unless it would overlap a neighbour, in which case
+# both are pushed apart by exactly the minimum amount needed (forward pass
+# down the sorted list, then a backward pass to fix any leftover overlap).
+resolve_positions <- function(mid, min_gap) {
+  ord <- order(mid)
+  y <- mid[ord]; g <- min_gap[ord]; n <- length(y)
+  if (n > 1) for (i in 2:n) {
+    need <- (g[i - 1] + g[i]) / 2
+    if (y[i] - y[i - 1] < need) y[i] <- y[i - 1] + need
+  }
+  if (n > 1) for (i in (n - 1):1) {
+    need <- (g[i] + g[i + 1]) / 2
+    if (y[i + 1] - y[i] < need) y[i] <- y[i + 1] - need
+  }
+  out <- numeric(n); out[ord] <- y; out
+}
+
+# Node totals, stacked TOP -> DOWN following the same fixed factor-level
+# order used in the slide above (first level = top of the diagram)
+A_tot <- sankey_counts %>%
+  group_by(A) %>% summarise(n = sum(freq), .groups = "drop") %>%
+  arrange(A) %>%
+  mutate(ymax = total_n - lag(cumsum(n), default = 0), ymin = ymax - n,
+         mid = (ymin + ymax) / 2, rank = row_number())
+
+B_tot <- sankey_counts %>%
+  group_by(B) %>% summarise(n = sum(freq), .groups = "drop") %>%
+  arrange(B) %>%
+  mutate(ymax = total_n - lag(cumsum(n), default = 0), ymin = ymax - n,
+         mid = (ymin + ymax) / 2, rank = row_number())
+
+flow_df <- sankey_counts %>%
+  filter(freq > 0) %>%
+  left_join(A_tot %>% select(A, rankA = rank), by = "A") %>%
+  left_join(B_tot %>% select(B, rankB = rank), by = "B") %>%
+  group_by(A) %>%
+  arrange(rankB, .by_group = TRUE) %>%
+  mutate(yA_top    = A_tot$ymax[match(A[1], A_tot$A)] - lag(cumsum(freq), default = 0),
+         yA_bottom = yA_top - freq) %>%
+  ungroup() %>%
+  group_by(B) %>%
+  arrange(rankA, .by_group = TRUE) %>%
+  mutate(yB_top    = B_tot$ymax[match(B[1], B_tot$B)] - lag(cumsum(freq), default = 0),
+         yB_bottom = yB_top - freq) %>%
+  ungroup()
+
+x0 <- 1.11; x1 <- 1.89
+ribbons <- purrr::pmap_dfr(
+  list(as.character(flow_df$A), flow_df$yA_bottom, flow_df$yA_top,
+       flow_df$yB_bottom, flow_df$yB_top, seq_len(nrow(flow_df))),
+  function(A, yAb, yAt, yBb, yBt, id) {
+    make_ribbon(x0, x1, yAb, yAt, yBb, yBt) %>% mutate(A = A, flow_id = id)
+  }
+)
+
+top_y <- max(A_tot$ymax, B_tot$ymax)
+line_h <- top_y * 0.021     # approx. vertical space (data units) taken by one text line
+GAP    <- 0.03              # small, fixed gap between the block edge and its label
+
+A_tot <- A_tot %>%
+  mutate(lbl    = paste0(A, "\n", n, " (", round(100 * n / total_n), "%)"),
+         need_h = count_lines(lbl) * line_h,
+         lbl_y  = resolve_positions(mid, need_h))
+
+B_tot <- B_tot %>%
+  mutate(lbl    = paste0(B, "\n", n, " (", round(100 * n / total_n), "%)"),
+         need_h = count_lines(lbl) * line_h,
+         lbl_y  = resolve_positions(mid, need_h))
+
+# Per-source breakdown: how much of each "Equation origin" node comes from
+# each Biomass method -> small bold number, colour-coded by source, printed
+# directly on the grey node block at that flow's own vertical mid-point
+flow_lbl <- flow_df %>%
+  mutate(mid_B = (yB_bottom + yB_top) / 2)
+
+ggplot() +
+  geom_polygon(data = ribbons, aes(x = x, y = y, group = flow_id, fill = A),
+               alpha = 0.62) +
+  geom_rect(data = A_tot, aes(xmin = 1 - 0.09, xmax = 1 + 0.09, ymin = ymin, ymax = ymax, fill = A),
+            color = "white", linewidth = 0.7) +
+  geom_rect(data = B_tot, aes(xmin = 2 - 0.09, xmax = 2 + 0.09, ymin = ymin, ymax = ymax),
+            fill = "grey90", color = "white", linewidth = 0.7) +
+  geom_text(data = flow_lbl, aes(x = 2 - 0.09 + 0.025, y = mid_B, label = freq, color = A),
+            hjust = 0, size = 3.4, fontface = "bold", show.legend = FALSE) +
+  geom_segment(data = A_tot, aes(x = 1 - 0.09 - GAP, xend = 1 - 0.09, y = lbl_y, yend = mid),
+               color = "grey55", linewidth = 0.3) +
+  geom_text(data = A_tot, aes(x = 1 - 0.09 - GAP, y = lbl_y, label = lbl),
+            hjust = 1, size = 3.4, fontface = "bold", lineheight = 0.9, color = "grey15") +
+  geom_segment(data = B_tot, aes(x = 2 + 0.09 + GAP, xend = 2 + 0.09, y = lbl_y, yend = mid),
+               color = "grey55", linewidth = 0.3) +
+  geom_text(data = B_tot, aes(x = 2 + 0.09 + GAP, y = lbl_y, label = lbl),
+            hjust = 0, size = 3.4, fontface = "bold", lineheight = 0.9, color = "grey15") +
+  annotate("text", x = 1, y = top_y * 1.025, label = "BIOMASS METHOD",
+           fontface = "bold", size = 4.1, hjust = 0.5, color = "grey15") +
+  annotate("text", x = 2, y = top_y * 1.025, label = "EQUATION ORIGIN",
+           fontface = "bold", size = 4.1, hjust = 0.5, color = "grey15") +
+  scale_fill_manual(values = pal_biomass_method2, guide = "none") +
+  scale_color_manual(values = pal_biomass_method2, guide = "none") +
+  coord_cartesian(clip = "off", xlim = c(0.15, 2.85), ylim = c(0, top_y * 1.04)) +
+  labs(caption = sprintf("n = %d of %d studies (A -> B mentions shown)",
+                          total_n, n_studies)) +
+  theme_void(base_size = 12) +
+  theme(plot.margin = margin(t = 5, r = 10, b = 16, l = 10),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+
+```
+
+::: {.notes}
+- Hand-built flow diagram (smooth sigmoid-interpolated ribbons instead of `ggalluvial`), nodes kept in a fixed top-to-bottom order (minimises crossings), each node labelled with **name (bold) + absolute n + % of total**, placed just before the departure point (column A, left) and just after the arrival point (column B, right), correctly centred on each node via a deterministic collision-avoidance layout. Small colour-coded numbers on the left edge of each "Equation origin" block show exactly how many mentions came from each Biomass method (e.g. Conserved = 38 from literature-based equations + 4 from equation+destructive).
+- **n studies:** `r n_studies` total; `r sum(sankey_counts$freq)` A -> B mentions shown
+:::
+
+# Top 10 most-used allometric equations
+
+```{r}
+#| label: slide-top15-equations
+#| fig-width: 10
+#| fig-height: 7
+
+# Bars are ranked by SOURCE PUBLICATION citation frequency from
+# `allometric_equation_reference_std` (NOT `equation id`), among studies that
+# used published models (literature or literature+destructive).
+# Canonicalise known duplicate author-order variants so each paper counts once.
+canon_eq_ref <- function(x) {
+  s <- str_trim(coalesce(as.character(x), ""))
+  dplyr::case_when(
+    str_to_lower(s) == "lugo and frangi (1985)" ~ "Frangi and Lugo (1985)",
+    TRUE                                         ~ s
+  )
+}
+
+pub_model_methods <- c(
+  "Allometric equation from literature",
+  "Allometric equations combined with destructive sampling for specific pools"
+)
+
+eq_study_mentions <- dados %>%
+  filter(biomass_method %in% pub_model_methods) %>%
+  transmute(id, eq = str_split(coalesce(allometric_equation_reference_std, ""), ";")) %>%
+  tidyr::unnest_longer(eq) %>%
+  mutate(eq = canon_eq_ref(eq)) %>%
+  filter(nzchar(eq), !eq %in% c("Not reported", "Destructive method", "NA")) %>%
+  distinct(id, eq)
+
+eq_mentions <- eq_study_mentions$eq
+n_distinct_refs <- n_distinct(eq_study_mentions$eq)  # should be 68 after Frangi merge
+
+# Manuscript companion total: distinct equation IDs among the same studies.
+n_eq_id_pub <- dados %>%
+  filter(biomass_method %in% pub_model_methods) %>%
+  transmute(v = str_split(coalesce(`equation id`, ""), ";")) %>%
+  tidyr::unnest_longer(v) %>%
+  mutate(v = str_trim(v)) %>%
+  filter(nzchar(v), !v %in% c("Not reported", "Destructive method", "NA")) %>%
+  distinct(v) %>% nrow()
+n_ref_pub <- n_distinct_refs
+
+# Per-reference study counts (one study counts at most once per reference).
+df_ref_n <- eq_study_mentions %>%
+  group_by(eq) %>%
+  summarise(n = n_distinct(id), .groups = "drop")
+
+df_top15 <- df_ref_n %>%
+  arrange(desc(n), desc(eq)) %>%
+  slice_head(n = 10)
+
+# Origin of each reference = mode of the citing studies' origin cell
+# (informative classes preferred when counts tie).
+eq_origin_lookup <- dados %>%
+  filter(biomass_method %in% pub_model_methods) %>%
+  transmute(eq = allometric_equation_reference_std,
+            origin = clean_origin(.data[[eq_origin_col]])) %>%
+  mutate(eq = str_split(eq, ";")) %>%
+  tidyr::unnest(eq) %>%
+  mutate(eq = canon_eq_ref(eq)) %>%
+  filter(nzchar(eq), !eq %in% c("Not reported", "Destructive method", "NA")) %>%
+  count(eq, origin, name = "n_origin") %>%
+  mutate(origin_pref = match(
+    origin,
+    c("Old Growth Forests", "Naturally regenerating forests",
+      "Restoration plantings", "Multiple origins", "Not informed", "Other")
+  )) %>%
+  arrange(eq, desc(n_origin), origin_pref) %>%
+  group_by(eq) %>%
+  slice_max(n_origin, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  transmute(eq, origin_lab = case_when(
+    origin == "Old Growth Forests"             ~ "Old Growth Forests",
+    origin == "Naturally regenerating forests" ~ "Naturally regenerating forests",
+    origin == "Restoration plantings"          ~ "Restoration plantings",
+    TRUE                                       ~ NA_character_
+  ))
+
+# Manual corrections for widely-cited literature equations.
+origin_lab_overrides <- c(
+  "Hughes et al (1999)"         = "Naturally regenerating forests",
+  "Cairns et al (2003)"         = "Old Growth Forests",
+  "Weaver and Gillespie (1992)" = "Old Growth Forests",
+  "Sierra et al (2007)"         = "Naturally regenerating forests",
+  "Sampaio and Silva (2005)"    = "Naturally regenerating forests"
+)
+
+pal_origin_bar <- c(
+  "Old Growth Forests"             = COL_CONSERVED,
+  "Naturally regenerating forests" = COL_PASSIVE,
+  "Restoration plantings"          = COL_ACTIVE
+)
+
+df_top15 <- df_top15 %>%
+  left_join(eq_origin_lookup, by = "eq") %>%
+  mutate(
+    origin_lab  = coalesce(origin_lab_overrides[eq], origin_lab),
+    origin_fill = factor(origin_lab, levels = names(pal_origin_bar))
+  ) %>%
+  filter(!is.na(origin_fill))
+
+top10_eqs <- as.character(df_top15$eq)
+
+# Other = the remaining unique references (68 - 10 = 58).
+# For each reference: n = n_studies that cited it; assign its origin class;
+# then sum n by class. References with no single origin (e.g. "more than one
+# equation") are not assigned to the three classes and are not plotted.
+df_other_refs <- df_ref_n %>%
+  filter(!eq %in% top10_eqs) %>%
+  left_join(eq_origin_lookup, by = "eq") %>%
+  mutate(origin_lab = coalesce(origin_lab_overrides[eq], origin_lab))
+
+n_other_refs <- nrow(df_other_refs)  # should be 58
+n_other_refs_no_origin <- sum(is.na(df_other_refs$origin_lab) |
+                                !df_other_refs$origin_lab %in% names(pal_origin_bar))
+
+df_other <- df_other_refs %>%
+  filter(!is.na(origin_lab), origin_lab %in% names(pal_origin_bar)) %>%
+  mutate(origin_fill = factor(origin_lab, levels = names(pal_origin_bar))) %>%
+  group_by(origin_fill) %>%
+  summarise(n = sum(n), .groups = "drop") %>%
+  mutate(eq = "Other allometric equations")
+
+n_other_eq <- sum(df_other$n)
+
+eq_levels_top <- df_top15 %>% arrange(n, eq) %>% pull(eq) %>% as.character()
+df_plot_top <- bind_rows(
+  df_top15 %>% select(eq, n, origin_fill),
+  df_other
+) %>%
+  mutate(eq = factor(eq, levels = c("Other allometric equations", eq_levels_top)))
+
+df_tot_lab <- df_plot_top %>%
+  group_by(eq) %>%
+  summarise(n = sum(n), .groups = "drop")
+
+p_top15 <- ggplot(df_plot_top, aes(x = n, y = eq, fill = origin_fill)) +
+  geom_col(width = 0.72, color = "white", linewidth = 0.2,
+           position = position_stack(reverse = TRUE)) +
+  geom_text(data = df_tot_lab, aes(x = n, y = eq, label = n),
+            inherit.aes = FALSE, hjust = -0.3, size = 3.2, color = "grey25") +
+  # Segment counts: same stack as geom_col so each number sits in its colour.
+  geom_text(data = df_other,
+            aes(x = n, y = eq, label = n, group = origin_fill),
+            position = position_stack(vjust = 0.5, reverse = TRUE),
+            size = 2.8, fontface = "bold", color = "white") +
+  scale_fill_manual(
+    values = pal_origin_bar,
+    name   = NULL,
+    drop   = FALSE,
+    guide  = guide_legend(nrow = 1, override.aes = list(color = NA))
+  ) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.16))) +
+  labs(x = "Number of studies", y = NULL,
+       caption = sprintf(
+         paste0(
+           "Published models only (allometric_equation_reference_std); ",
+           "Frangi/Lugo (1985) author-order variants merged. ",
+           "%d unique references: top 10 + %d other. ",
+           "Other bar = sum of study counts per remaining reference, by origin ",
+           "(n = %d citations across %d refs with a single origin; %d refs with ",
+           "multiple/unreported origin excluded). ",
+           "%d distinct equations (equation id)."
+         ),
+         n_distinct_refs, n_other_refs,
+         n_other_eq, n_other_refs - n_other_refs_no_origin, n_other_refs_no_origin,
+         n_eq_id_pub
+       )) +
+  theme(panel.grid.major.y = element_blank(),
+        axis.text.y = element_text(size = rel(0.85)),
+        legend.position = "bottom",
+        legend.direction = "horizontal",
+        legend.text = element_text(size = rel(0.85)))
+
+p_top15
+```
+
+::: {.notes}
+- **Column (bars):** `allometric_equation_reference_std` among literature / combined studies. `Lugo and Frangi (1985)` merged into `Frangi and Lugo (1985)` → **`r n_distinct_refs` unique references**
+- **Other:** the remaining `r n_other_refs` references (68 − 10). For each, count citing studies, assign origin class, then sum by class. Refs whose origin is "more than one" / unreported are not assigned to the three classes (`r n_other_refs_no_origin` excluded)
+- **Manuscript totals:** `r n_eq_id_pub` distinct equations (`equation id`) from `r n_ref_pub` source publications
+:::
+
+# Equations developed from Restoration plantings
+
+```{r}
+#| label: slide-equations-restored
+#| fig-width: 10
+#| fig-height: 6.5
+
+# Equations from studies whose origin cell matches "restored" in the raw CSV
+# (i.e. Restoration plantings after clean_origin remapping)
+eq_mentions_restored <- dados %>%
+  filter(str_detect(str_to_lower(coalesce(.data[[eq_origin_col]], "")), "restored")) %>%
+  transmute(id, eq = str_split(coalesce(allometric_equation_reference_std, ""), ";")) %>%
+  tidyr::unnest_longer(eq) %>%
+  mutate(eq = str_trim(eq)) %>%
+  filter(nzchar(eq), !eq %in% c("Not reported", "Destructive method", "NA")) %>%
+  distinct(id, eq)
+
+df_restored <- eq_mentions_restored %>%
+  group_by(eq) %>%
+  summarise(n = n_distinct(id), .groups = "drop") %>%
+  arrange(desc(n), desc(eq)) %>%
+  mutate(eq = fct_reorder(eq, n))
+
+ggplot(df_restored, aes(x = n, y = eq)) +
+  geom_col(fill = "#3F8F5C", width = 0.65) +
+  geom_text(aes(label = n), hjust = -0.3, size = 3.2, color = "grey25") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.18)),
+                      breaks = scales::breaks_pretty(n = 3)) +
+  labs(title = sprintf("The %d equation%s developed from Restoration plantings",
+                        nrow(df_restored), if (nrow(df_restored) == 1) "" else "s"),
+       x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d study-equation pairs, %d distinct equations, from %d of %d studies",
+                          sum(df_restored$n), nrow(df_restored),
+                          sum(str_detect(str_to_lower(coalesce(dados[[eq_origin_col]], "")), "restored")),
+                          n_studies)) +
+  theme(panel.grid.major.y = element_blank(),
+        axis.text.y = element_text(size = rel(0.85)),
+        plot.title = element_text(face = "bold", color = "#1B3A5B"))
+```
+
+::: {.notes}
+- **Column:** `allometric_equation_reference_std` (bars); `equations developed from restored, conserved or secondary forests areas` (filter)
+- **Rule:** restricted to studies whose origin cell contains "restored" in the raw CSV (= Restoration plantings); equations counted by `;`-split mentions; `"Not reported"`, `"Destructive method"` and `"NA"` excluded
+- **n:** `r nrow(df_restored)` distinct equations, `r sum(df_restored$n)` mentions, from `r sum(str_detect(str_to_lower(coalesce(dados[[eq_origin_col]], "")), "restored"))` studies with a Restoration plantings origin
+:::
+
+# Venn's diagram for the variables used
+
+```{r}
+#| label: slide-3-venn-criteria
+#| fig-width: 11
+#| fig-height: 5.6
+
+venn_list <- list(
+  "Height"         = dados$id[yn(dados[["height inclusion"]]) == "Y"],
+  "Diameter (DBH)" = dados$id[yn(dados[["DBH inclusion"]]) == "Y"],
+  "Wood density"   = dados$id[yn(dados[["wood density inclusion"]]) == "Y"]
+)
+
+# --- Visual-only inflation of the razor-thin "Height"-only slice --------
+# "Height"-only really has n = 1, which fits as an imperceptible sliver next
+# to the much bigger circles. To keep it legible we inflate ONLY the
+# non-overlapping "Height" membership with a handful of synthetic, unique
+# dummy IDs added exclusively to "Height" (never to "Diameter (DBH)" or
+# "Wood density"), so eulerr's area-proportional fit draws a visually
+# legible ~5-unit sliver instead of a ~1-unit one. This is a PURE
+# drawing-scale trick: every other region's membership (and therefore its
+# fitted area) is 100% real and untouched, and every printed number below
+# -- including Height's own label -- still shows the REAL n = 1.
+HEIGHT_VISUAL_TARGET <- 5
+height_only_real_ids <- setdiff(venn_list[["Height"]],
+                                 union(venn_list[["Diameter (DBH)"]], venn_list[["Wood density"]]))
+n_height_only_real <- length(height_only_real_ids)
+n_fake_height <- max(0, HEIGHT_VISUAL_TARGET - n_height_only_real)
+venn_list_fit <- venn_list
+venn_list_fit[["Height"]] <- c(venn_list[["Height"]],
+                                paste0("__visual_only_height_", seq_len(n_fake_height)))
+
+# Proportional (area-scaled) Euler diagram — circle/overlap areas match set
+# sizes (fitted on the visually-inflated Height membership above)
+euler_venn <- eulerr::euler(venn_list_fit)
+euler_ell  <- euler_venn$ellipses
+euler_vals <- euler_venn$original.values
+# REAL counts (never the inflated fit values) -- used for every printed number
+real_vals <- euler_vals
+real_vals["Height"] <- n_height_only_real
+
+# Hide zero-count regions entirely (no "0" printed); "Height"-only and
+# "Diameter (DBH)"-only are also hidden here because we redraw both OUTSIDE
+# together with their set name (see below) instead of printing them inside
+# their own (razor-thin, for Height) slice
+euler_qlabels <- ifelse(real_vals == 0, "", as.character(real_vals))
+names(euler_qlabels) <- names(real_vals)
+euler_qlabels["Diameter (DBH)"] <- ""
+euler_qlabels["Height"] <- ""
+
+# All three set-name labels are blanked here and re-drawn by hand afterwards
+euler_setlabels <- c(Height = "", `Diameter (DBH)` = "", `Wood density` = "")
+
+# One colour per class, reused consistently for its fill tint, its hand-drawn
+# outline, its hand-drawn leader line and its class-name label
+SET_COL <- c("Height" = "#F0B113", "Diameter (DBH)" = "#049684", "Wood density" = "#E44A15")
+
+euler_obj <- plot(euler_venn,
+  fills      = list(fill = unname(SET_COL[c("Height", "Diameter (DBH)", "Wood density")]), alpha = 0.32),
+  edges      = list(col = "transparent"),   # eulerr's own default edges are switched
+                                             # off entirely; a single hand-drawn
+                                             # outline per class is added below
+                                             # instead, so there is never more
+                                             # than one outline per class
+  labels     = list(labels = euler_setlabels, col = "grey15", fontsize = 13, font = 2),
+  quantities = list(labels = euler_qlabels, col = "grey5", fontsize = 13, font = 2),
+  legend     = FALSE
+)
+
+# Numerically locate the "Diameter (DBH)"-only region centroid (a simple
+# grid scan over the 3 fitted circles) so its external label/leader can be
+# anchored precisely, regardless of exact circle sizes on re-run
+euler_H <- euler_ell["Height", ]; euler_D <- euler_ell["Diameter (DBH)", ]; euler_W <- euler_ell["Wood density", ]
+in_circ <- function(x, y, row) (x - row$h)^2 + (y - row$k)^2 <= row$a^2
+grid_xy <- expand.grid(
+  x = seq(min(euler_H$h - euler_H$a, euler_D$h - euler_D$a, euler_W$h - euler_W$a),
+          max(euler_H$h + euler_H$a, euler_D$h + euler_D$a, euler_W$h + euler_W$a), length.out = 500),
+  y = seq(min(euler_H$k - euler_H$a, euler_D$k - euler_D$a, euler_W$k - euler_W$a),
+          max(euler_H$k + euler_H$a, euler_D$k + euler_D$a, euler_W$k + euler_W$a), length.out = 500)
+)
+dbh_only_mask <- with(grid_xy,
+  in_circ(x, y, euler_D) & !in_circ(x, y, euler_H) & !in_circ(x, y, euler_W))
+dbh_only_c <- colMeans(grid_xy[dbh_only_mask, ])
+# Same grid-scan technique for the "Height"-only region (now a visually
+# legible slice, thanks to the inflation above, instead of a true hairline)
+height_only_mask <- with(grid_xy,
+  in_circ(x, y, euler_H) & !in_circ(x, y, euler_D) & !in_circ(x, y, euler_W))
+height_only_c <- colMeans(grid_xy[height_only_mask, ])
+diagram_center <- c(x = mean(c(euler_H$h, euler_D$h, euler_W$h)), y = mean(c(euler_H$k, euler_D$k, euler_W$k)))
+
+outward <- function(point, from = diagram_center, dist = 6) {
+  v <- point - from
+  from + v / sqrt(sum(v^2)) * dist
+}
+
+# Project a point outward from a circle's own centre, along the direction
+# from that centre through the point, until it lands EXACTLY on the
+# circle's edge -- used so every leader line starts precisely at the border
+# of its own class instead of at an interior centroid or an arbitrary offset
+project_to_circle_edge <- function(pt, circle) {
+  dx <- pt[["x"]] - circle$h; dy <- pt[["y"]] - circle$k
+  d  <- sqrt(dx^2 + dy^2)
+  c(x = circle$h + dx / d * circle$a, y = circle$k + dy / d * circle$a)
+}
+
+wd_tip     <- c(x = euler_W$h, y = euler_W$k + euler_W$a)   # exact top-of-circle edge
+dbh_tip    <- project_to_circle_edge(dbh_only_c, euler_D)
+height_tip <- project_to_circle_edge(height_only_c, euler_H)
+
+wd_lbl     <- outward(wd_tip, dist = 6.6)      # nudged further IN (closer to the ball)
+dbh_lbl    <- outward(dbh_tip, dist = 9.6)
+height_lbl <- outward(height_tip, dist = 7.4)
+
+# IMPORTANT: grid.grabExpr() renders on its OWN internal offscreen device
+# (7x7in by default) rather than knitr's chunk device, so it must be told
+# explicitly to use panel (a)'s ACTUAL final footprint (matching
+# fig-width/plot_layout widths ratio a few lines down) via width/height --
+# otherwise every custom "native"-unit coordinate below ends up baked in
+# at the wrong aspect ratio and gets visibly stretched/squeezed once
+# patchwork places this into its real (narrower) slot
+panel_a_w <- 11 * 1 / (1 + 1.05)
+panel_a_h <- 5.6
+
+# Single, thick, coloured outline per class + a subtle offset drop-shadow
+# underneath (a faint dark duplicate stroke, nudged slightly down-right);
+# circles only (a == b, phi == 0 for every fitted set here), so a plain
+# grid::circleGrob in native units is enough -- no eulerr edges are drawn at
+# all (see edges = list(col = "transparent") above), so there is exactly one
+# visible outline per class, never a doubled-up one
+draw_class_circle <- function(circle, col) {
+  grid::grid.circle(x = circle$h + 0.12, y = circle$k - 0.12, r = circle$a,
+                     default.units = "native",
+                     gp = grid::gpar(col = grDevices::adjustcolor("grey20", alpha.f = 0.30),
+                                     lwd = 2.2, fill = NA))
+  grid::grid.circle(x = circle$h, y = circle$k, r = circle$a,
+                     default.units = "native",
+                     gp = grid::gpar(col = col, lwd = 2.6, fill = NA))
+}
+
+# Draw the diagram at 60% of its allotted space (i.e. the "ball" itself is
+# noticeably smaller than a full-panel render) so there is generous white
+# margin all around for the three hand-placed external labels/leaders below
+euler_grob_venn <- grid::grid.grabExpr(
+  {
+    grid::pushViewport(grid::viewport(x = 0.5, y = 0.48, width = 0.60, height = 0.60))
+    grid::grid.draw(euler_obj)
+    grid::seekViewport("panel.vp.1.1")
+    draw_class_circle(euler_D, SET_COL[["Diameter (DBH)"]])
+    draw_class_circle(euler_W, SET_COL[["Wood density"]])
+    draw_class_circle(euler_H, SET_COL[["Height"]])
+    grid::grid.segments(x0 = wd_tip["x"], y0 = wd_tip["y"], x1 = wd_lbl["x"], y1 = wd_lbl["y"] - 0.55,
+                         default.units = "native", gp = grid::gpar(col = SET_COL[["Wood density"]], lty = 2, lwd = 0.7))
+    grid::grid.text("Wood density", x = wd_lbl["x"], y = wd_lbl["y"], default.units = "native",
+                     gp = grid::gpar(fontface = "bold", col = SET_COL[["Wood density"]], fontsize = 14))
+    grid::grid.segments(x0 = dbh_tip["x"], y0 = dbh_tip["y"], x1 = dbh_lbl["x"], y1 = dbh_lbl["y"] + 0.9,
+                         default.units = "native", gp = grid::gpar(col = SET_COL[["Diameter (DBH)"]], lty = 2, lwd = 0.7))
+    grid::grid.text(paste0("Diameter (DBH)\n", real_vals[["Diameter (DBH)"]]),
+                     x = dbh_lbl["x"], y = dbh_lbl["y"], default.units = "native",
+                     gp = grid::gpar(fontface = "bold", col = SET_COL[["Diameter (DBH)"]], fontsize = 14, lineheight = 0.9))
+    grid::grid.segments(x0 = height_tip["x"], y0 = height_tip["y"], x1 = height_lbl["x"] + 0.6, y1 = height_lbl["y"],
+                         default.units = "native", gp = grid::gpar(col = SET_COL[["Height"]], lty = 2, lwd = 0.7))
+    grid::grid.text(paste0("Height\n", real_vals[["Height"]]),
+                     x = height_lbl["x"], y = height_lbl["y"], default.units = "native",
+                     gp = grid::gpar(fontface = "bold", col = SET_COL[["Height"]], fontsize = 14, lineheight = 0.9))
+    grid::popViewport(2)
+  },
+  width = panel_a_w, height = panel_a_h
+)
+
+p_venn <- ggplotify::as.ggplot(euler_grob_venn) +
+  labs(tag = "(a)") +
+  theme(plot.tag = element_text(face = "bold", size = 13, color = ACCENT))
+
+# (b) plant-inclusion criterion CLASSES — all categories from
+# criteria_of_plant_individuals_inclusion_classes. Categories are mutually
+# exclusive (one class per study). Vertical bars, left -> right in the
+# requested narrative order (broadest / non-size first, then DBH size
+# progression, then residual classes, ending in Not reported).
+crit_cls_order <- c(
+  "All individuals / all trees",
+  "DGL",
+  "D30",
+  "DBH 1-4.9 cm",
+  "DBH 5-9.9 cm",
+  "DBH >= 10 cm",
+  "Multiple DBH classes",
+  "Height-based inclusion",
+  "Species restricted",
+  "Not reported"
+)
+
+crit_cls_bar <- dados %>%
+  transmute(cls = str_trim(str_remove(criteria_of_plant_individuals_inclusion_classes,
+                                      "\\s*[\\|]+\\s*$"))) %>%
+  tidyr::separate_rows(cls, sep = ";") %>%
+  mutate(cls = str_trim(cls)) %>%
+  filter(nzchar(cls)) %>%
+  count(cls, name = "n") %>%
+  mutate(cls = factor(cls, levels = crit_cls_order)) %>%
+  filter(!is.na(cls)) %>%
+  arrange(cls)
+
+# Short display labels for the x-axis (left -> right)
+crit_cls_lab <- c(
+  "All individuals / all trees"  = "Unrestricted inclusion",
+  "DGL"                          = "DGL",
+  "D30"                          = "D30",
+  "DBH 1-4.9 cm"                 = "DBH 1\u20134.9 cm",
+  "DBH 5-9.9 cm"                 = "DBH 5\u20139.9 cm",
+  "DBH >= 10 cm"                 = "DBH > 10 cm",
+  "Multiple DBH classes"         = "Multiple DBH",
+  "Height-based inclusion"       = "Height-based",
+  "Species restricted"           = "Species restricted",
+  "Not reported"                 = "Unreported"
+)
+
+# All three DBH size classes share the same teal; only "Not reported" is grey;
+# remaining non-DBH classes keep distinct colours
+DBH_COL <- "#049684"
+crit_cls_pal <- c(
+  "All individuals / all trees"  = "#5B7C99",
+  "DGL"                          = "#2C5BA0",
+  "D30"                          = "#E07A24",
+  "DBH 1-4.9 cm"                 = DBH_COL,
+  "DBH 5-9.9 cm"                 = DBH_COL,
+  "DBH >= 10 cm"                 = DBH_COL,
+  "Multiple DBH classes"         = "#6A4C9C",
+  "Height-based inclusion"       = "#F0B113",
+  "Species restricted"           = "#C04A2B",
+  "Not reported"                 = "grey70"
+)
+
+p_crit <- ggplot(crit_cls_bar, aes(x = cls, y = n, fill = cls)) +
+  geom_col(width = 0.72, show.legend = FALSE) +
+  geom_text(aes(label = n), vjust = -0.4, size = 3.1, fontface = "bold",
+            color = "grey25") +
+  scale_fill_manual(values = crit_cls_pal, drop = FALSE) +
+  scale_x_discrete(labels = crit_cls_lab) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.14))) +
+  labs(tag = "(b)", x = NULL, y = "Number of studies") +
+  theme(panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(angle = 35, hjust = 1, size = rel(0.78)),
+        plot.tag = element_text(face = "bold", size = 13, color = ACCENT))
+
+p_venn + p_crit + plot_layout(widths = c(1, 1.05)) +
+  plot_annotation(caption = sprintf(
+    "(a) Height n = %d | Diameter (DBH) n = %d | Wood density n = %d  (of %d)   |   (b) n = %d of %d studies",
+    sum(yn(dados[["height inclusion"]]) == "Y"),
+    sum(yn(dados[["DBH inclusion"]]) == "Y"),
+    sum(yn(dados[["wood density inclusion"]]) == "Y"),
+    n_studies, sum(crit_cls_bar$n), n_studies
+  )) &
+  theme(plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **Columns:** (a) `height inclusion`, `DBH inclusion`, `wood density inclusion`; (b) `criteria_of_plant_individuals_inclusion_classes`
+- **Rule:** (a) Proportional (area-scaled) Euler diagram — a study enters a set when the cell starts with "yes" (parenthetical "yes (…)" variants count as in-set); circle and overlap **areas are proportional** to set sizes, drawn with `eulerr`; the diagram itself is drawn at ~60% of its panel so there is room around it; each class has its own colour (Height = `#F0B113`, Diameter (DBH) = `#049684`, Wood density = `#E44A15`), used consistently for that class's fill tint, its single hand-drawn outline (with a subtle offset drop-shadow), its leader line and its name label; **visual-only exception:** the real "Height"-only count is n = 1, which would be an imperceptible sliver, so a handful of synthetic dummy IDs (never shared with "Diameter (DBH)" or "Wood density") are added to the "Height" set purely to inflate its fitted circle to a legible ~5-unit slice — every printed number, including "Height" itself, still shows the **real** n = 1; all three set names are hand-placed **outside** the circles with a leader line that starts exactly on that class's own circle edge, each showing its own real count alongside its name (Height = 1, Diameter (DBH) = 26) while the "19" (Diameter (DBH) & Wood density) count is shown **inside** its own slice; zero-count regions (e.g. "Wood density"-only = 0) are left blank instead of showing "0"; (b) all `criteria_of_plant_individuals_inclusion_classes` categories as **vertical** bars, left→right: All individuals → DGL → D30 → DBH 1–4.9 → DBH 5–9.9 → DBH > 10 → Multiple DBH → Height-based → Species restricted → Not reported; the three DBH size classes share one teal colour; only "Not reported" is grey; each study has exactly one class (bars sum to n studies)
+- **n studies:** (a) Height = `r sum(yn(dados[["height inclusion"]]) == "Y")`, DBH = `r sum(yn(dados[["DBH inclusion"]]) == "Y")`, Wood density = `r sum(yn(dados[["wood density inclusion"]]) == "Y")`, of `r n_studies`; (b) `r sum(crit_cls_bar$n)` of `r n_studies` (all classes)
+- **Not represented (IDs):** (a) none
+:::
+
+# Wood Density
+
+```{r}
+#| label: slide-4-wood-density
+#| fig-width: 8.5
+#| fig-height: 6.6
+
+wd_clean <- function(x) {
+  s <- str_to_lower(str_trim(coalesce(x, "")))
+  case_when(
+    s %in% c("", "na")                  ~ "Not reported",
+    str_detect(s, "locally developed")  ~ "Locally developed model",
+    str_detect(s, "not applied")        ~ "Not applied",
+    str_detect(s, "not reported")       ~ "Not reported",
+    str_starts(s, "yes")                ~ "Yes",
+    str_starts(s, "no")                 ~ "No",
+    TRUE                                 ~ "Other"
+  )
+}
+
+wd_pal <- c("Yes" = "#1B7A3E", "No" = "#C04A2B",
+            "Locally developed model" = "#6A4C9C", "Not reported" = "grey70",
+            "Not applied" = "grey50", "Other" = "grey60")
+
+# --- Inner ring: the 4 wood-density inclusion categories ---
+wd_inner <- dados %>%
+  mutate(wd = wd_clean(`wood density inclusion`)) %>%
+  count(wd, name = "n") %>%
+  mutate(wd = factor(wd, levels = c("Yes", "No", "Locally developed model", "Not reported"))) %>%
+  arrange(wd) %>%
+  mutate(ymax = cumsum(n), ymin = lag(ymax, default = 0), mid = (ymin + ymax) / 2)
+
+# --- Outer ring: the "Yes" wedge only, zoomed into its origin classes ---
+# (the remaining angular span — No / Locally developed model / Not reported —
+#  is intentionally left BLANK in the outer ring; only "Yes" is drilled down)
+wd_outer_yes <- dados %>%
+  filter(yn(`wood density inclusion`) == "Y") %>%
+  count(WD_origin_class, name = "n") %>%
+  arrange(desc(n)) %>%
+  mutate(ymax = cumsum(n), ymin = lag(ymax, default = 0), mid = (ymin + ymax) / 2,
+         label = dplyr::recode(WD_origin_class,
+                               "WD origin not informed" = "Unreported provenance"))
+
+# Darkest green = largest value (23), lightest green = smallest value (3)
+wd_origin_greens <- setNames(
+  colorRampPalette(c("#0B3D1D", "#A8D5B5"))(nrow(wd_outer_yes)),
+  wd_outer_yes$label
+)
+wd_fill_map <- c(setNames(as.character(wd_pal[levels(wd_inner$wd)]), levels(wd_inner$wd)),
+                  wd_origin_greens)
+
+# Inner-ring labels: "Yes" in white; No / Locally developed model / Not reported in black
+wd_inner_labs <- wd_inner %>%
+  mutate(lab_txt = case_when(
+    wd == "Not reported"             ~ "Unreported",
+    wd == "Locally developed model"  ~ "Local dev.\nmodel",
+    TRUE                              ~ as.character(wd)
+  ))
+
+# Rotate the whole donut so the "Yes" wedge (and its outer-ring breakdown)
+# is centred at the TOP, spanning horizontally, instead of vertically on the right
+yes_row      <- wd_inner %>% filter(wd == "Yes")
+total_n      <- sum(wd_inner$n)
+yes_mid_frac <- ((yes_row$ymin + yes_row$ymax) / 2) / total_n
+rotate_start <- -2 * pi * yes_mid_frac
+
+ggplot() +
+  geom_rect(data = wd_inner, aes(xmin = 1, xmax = 2, ymin = ymin, ymax = ymax, fill = wd),
+            color = "white", linewidth = 0.7) +
+  geom_rect(data = wd_outer_yes, aes(xmin = 2.05, xmax = 3.15, ymin = ymin, ymax = ymax, fill = label),
+            color = "white", linewidth = 0.7) +
+  geom_text(data = wd_inner_labs %>% filter(wd == "Yes"),
+            aes(x = 1.5, y = mid, label = sprintf("%s\n%d", lab_txt, n)),
+            size = 3.4, color = "white", fontface = "bold", lineheight = 0.9) +
+  shadowtext::geom_shadowtext(
+            data = wd_inner_labs %>% filter(wd != "Yes", n / sum(n) > 0.03),
+            aes(x = 1.5, y = mid, label = sprintf("%s\n%d", lab_txt, n)),
+            size = 3.0, color = "black", fontface = "bold", lineheight = 0.9,
+            bg.colour = "white", bg.r = 0.10) +
+  shadowtext::geom_shadowtext(
+            data = wd_outer_yes,
+            aes(x = 2.6, y = mid, label = sprintf("%s\n%d", str_wrap(label, 12), n)),
+            size = 2.7, color = "white", fontface = "bold", lineheight = 0.9,
+            bg.colour = "black", bg.r = 0.12) +
+  coord_polar(theta = "y", start = rotate_start) +
+  xlim(0, 3.15) +
+  scale_y_continuous(expand = c(0, 0)) +
+  scale_fill_manual(values = wd_fill_map, guide = "none") +
+  labs(title = "Wood Density Inclusion",
+       caption = sprintf("n = %d of %d studies  |  %d with wood density = yes (outer ring)",
+                          sum(wd_inner$n), n_studies, sum(yn(dados[["wood density inclusion"]]) == "Y"))) +
+  theme_void(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = rel(1.1)),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 4)))
+```
+
+::: {.notes}
+- **Columns:** `wood density inclusion` (inner ring); `WD_origin_class` (outer ring, studies with wood density = yes only)
+- **Rule:** Sunburst / drill-down donut, rotated so the "Yes" wedge is centred at the top (horizontal), instead of the default vertical/right position. Inner ring: the 4 wood-density inclusion categories (Yes / No / Locally developed model / Not reported) — cells containing "locally developed" are grouped as **Locally developed model** instead of "Other"; labels for No / Locally developed model / Not reported are in black with a thin white halo, "Yes" in white. Outer ring: only the angular span of the "Yes" wedge is broken down into its origin classes — darkest green = largest category (Global database, 23), lightest green = smallest (WD origin not informed, 3), each label with a thin black halo for legibility; the remaining angular span (No + Locally developed model + Not reported) is left **blank** (not drilled down).
+- **n studies:** `r n_studies` total; `r sum(yn(dados[["wood density inclusion"]]) == "Y")` with wood density = yes (fully broken down in the outer ring)
+- Title simplified to "Wood Density Inclusion" (no subtitle).
+- **Not represented (IDs):** none — all `r n_studies` shown
+:::
+
+# Wood Density (vertical layout)
+
+```{r}
+#| label: slide-4-wood-density-vertical
+#| fig-width: 8.5
+#| fig-height: 6.6
+
+# Same data/colours as the previous slide, without the top-centring rotation
+# (i.e. the original layout, with "Yes" positioned on the right, vertically)
+ggplot() +
+  geom_rect(data = wd_inner, aes(xmin = 1, xmax = 2, ymin = ymin, ymax = ymax, fill = wd),
+            color = "white", linewidth = 0.7) +
+  geom_rect(data = wd_outer_yes, aes(xmin = 2.05, xmax = 3.15, ymin = ymin, ymax = ymax, fill = label),
+            color = "white", linewidth = 0.7) +
+  geom_text(data = wd_inner_labs %>% filter(wd == "Yes"),
+            aes(x = 1.5, y = mid, label = sprintf("%s\n%d", lab_txt, n)),
+            size = 3.4, color = "white", fontface = "bold", lineheight = 0.9) +
+  shadowtext::geom_shadowtext(
+            data = wd_inner_labs %>% filter(wd != "Yes", n / sum(n) > 0.03),
+            aes(x = 1.5, y = mid, label = sprintf("%s\n%d", lab_txt, n)),
+            size = 3.0, color = "black", fontface = "bold", lineheight = 0.9,
+            bg.colour = "white", bg.r = 0.10) +
+  shadowtext::geom_shadowtext(
+            data = wd_outer_yes,
+            aes(x = 2.6, y = mid, label = sprintf("%s\n%d", str_wrap(label, 12), n)),
+            size = 2.7, color = "white", fontface = "bold", lineheight = 0.9,
+            bg.colour = "black", bg.r = 0.12) +
+  coord_polar(theta = "y") +
+  xlim(0, 3.15) +
+  scale_y_continuous(expand = c(0, 0)) +
+  scale_fill_manual(values = wd_fill_map, guide = "none") +
+  labs(title = "Wood Density Inclusion",
+       caption = sprintf("n = %d of %d studies  |  %d with wood density = yes (outer ring)",
+                          sum(wd_inner$n), n_studies, sum(yn(dados[["wood density inclusion"]]) == "Y"))) +
+  theme_void(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = rel(1.1)),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 4)))
+```
+
+::: {.notes}
+- Same figure and data as the previous slide, kept here in the **original (vertical)** orientation — no rotation applied, so the "Yes" wedge sits at its natural starting position (top, sweeping clockwise down the right side) instead of being centred horizontally at the top.
+- **Columns / Rule / n:** identical to the previous slide (see "Wood Density" notes).
+:::
+
+# Carbon conversion
+
+```{r}
+#| label: slide-5-carbon
+#| fig-width: 11
+#| fig-height: 5.4
+
+AGB_COL <- grep("^AGB_estimate.*_std$", names(dados), value = TRUE)[1]
+AGC_COL <- grep("^AGC_estimate.*_std$", names(dados), value = TRUE)[1]
+
+reports_any <- function(x) {
+  parts <- str_trim(str_split(coalesce(as.character(x), ""), ";")[[1]])
+  parts <- parts[nzchar(parts) & str_to_lower(parts) != "na"]
+  # A part "reports" a value if it contains at least one digit -- this also
+  # covers ranges (e.g. "0.21-19.85"), which `as.numeric()` alone would treat
+  # as NA (not a single clean number) and wrongly count as "not reported"
+  any(str_detect(parts, "\\d"))
+}
+agb_ok <- vapply(dados[[AGB_COL]], reports_any, logical(1))
+agc_ok <- vapply(dados[[AGC_COL]], reports_any, logical(1))
+
+# (a) Proportional (area-scaled) Euler diagram of AGB vs AGC reporting;
+# the intersection is "AGB + AGC" — circle/overlap areas now match set sizes.
+n_neither  <- sum(!agb_ok & !agc_ok)
+n_agb_only <- sum(agb_ok & !agc_ok)
+n_agc_only <- sum(agc_ok & !agb_ok)
+n_both     <- sum(agb_ok & agc_ok)
+
+euler_carbon <- eulerr::euler(c(
+  "AGB"     = n_agb_only,
+  "AGC"     = n_agc_only,
+  "AGB&AGC" = n_both
+))
+
+euler_grob_a5 <- grid::grid.grabExpr(
+  print(plot(euler_carbon,
+             fills      = list(fill = c("#E07A24", "#3F8F8A"), alpha = 0.55),
+             edges      = list(col = "grey30", lwd = 0.8),
+             labels     = list(col = "grey15", fontsize = 12, font = 2),
+             quantities = list(col = "grey10", fontsize = 11, font = 2),
+             legend     = FALSE))
+)
+
+p_a5 <- ggplotify::as.ggplot(euler_grob_a5) +
+  labs(tag = "(a)", subtitle = "Biomass & carbon reporting") +
+  theme(plot.subtitle = element_text(face = "bold", hjust = 0.5, size = rel(1.1)),
+        plot.tag = element_text(face = "bold", size = 13, color = ACCENT))
+
+CCF_COL <- names(dados)[str_detect(names(dados),
+  "carbon conversion factor inclusion \\(%\\)_\\s*std")][1]
+
+# Parse the standardised CCF column: numeric cells (comma or dot decimal) are
+# rounded to an INTEGER class (44.84 -> 45, 47.4 -> 47); non-numeric cells
+# keep their categorical label. Blank cells are excluded.
+ccf_parsed <- dados %>%
+  transmute(id, ccf_raw = str_trim(coalesce(.data[[CCF_COL]], ""))) %>%
+  filter(ccf_raw != "") %>%
+  mutate(
+    ccf_norm = str_replace_all(ccf_raw, ",", "."),
+    ccf_val  = suppressWarnings(as.numeric(ccf_norm)),
+    is_num   = !is.na(ccf_val),
+    cls      = case_when(
+      is_num                                                      ~ as.character(as.integer(round(ccf_val))),
+      str_detect(str_to_lower(ccf_raw), "destruct")               ~ "destructive",
+      str_detect(str_to_lower(ccf_raw), "species")                ~ "species-specific",
+      str_detect(str_to_lower(ccf_raw), "not informed|not reported|not assessed|^na$") ~ "not informed",
+      TRUE                                                         ~ ccf_raw
+    )
+  )
+
+# Per-class study counts (+ original min/max kept for data-check notes)
+ccf_sum <- ccf_parsed %>%
+  group_by(cls, is_num) %>%
+  summarise(
+    n        = n(),
+    min_val  = if (first(is_num)) min(ccf_val, na.rm = TRUE) else NA_real_,
+    max_val  = if (first(is_num)) max(ccf_val, na.rm = TRUE) else NA_real_,
+    .groups  = "drop"
+  )
+
+ccf_num_order <- ccf_sum %>% filter(is_num) %>% mutate(cls_n = as.integer(cls)) %>%
+  arrange(cls_n) %>% pull(cls)
+ccf_cat_order <- c("destructive", "species-specific", "not informed")
+ccf_cat_order <- ccf_cat_order[ccf_cat_order %in% ccf_sum$cls]
+ccf_other <- setdiff(ccf_sum$cls, c(ccf_num_order, ccf_cat_order))
+ccf_order <- c(ccf_num_order, ccf_cat_order, ccf_other)
+
+ccf_sum <- ccf_sum %>%
+  mutate(
+    cls = factor(cls, levels = ccf_order),
+    cls_lab = if_else(is_num, paste0(cls, " %"), as.character(cls)),
+    fill_grp = case_when(
+      is_num                    ~ "numeric",
+      cls == "destructive"      ~ "destructive",
+      cls == "species-specific" ~ "species-specific",
+      cls == "not informed"     ~ "not informed",
+      TRUE                       ~ "other"
+    )
+  ) %>%
+  arrange(cls)
+
+ccf_pal <- c(
+  "numeric"          = "#049684",
+  "destructive"      = "#E07A24",
+  "species-specific" = "#6A4C9C",
+  "not informed"     = "grey70",
+  "other"            = "#5B7C99"
+)
+ccf_lab_map <- setNames(ccf_sum$cls_lab, as.character(ccf_sum$cls))
+
+p_b5 <- ggplot(ccf_sum, aes(x = cls, y = n, fill = fill_grp)) +
+  geom_col(width = 0.72, show.legend = FALSE) +
+  geom_text(aes(label = n), vjust = -0.35, size = 3.1, fontface = "bold",
+            color = "grey25") +
+  scale_fill_manual(values = ccf_pal) +
+  scale_x_discrete(labels = ccf_lab_map) +
+  scale_y_continuous(
+    name = "Number of studies",
+    breaks = pretty_breaks(5),
+    expand = expansion(mult = c(0, 0.12))
+  ) +
+  labs(tag = "(b)", x = NULL,
+       subtitle = "Carbon conversion factor adopted") +
+  theme(panel.grid.major.x = element_blank(),
+        axis.text.x = element_text(angle = 35, hjust = 1, size = rel(0.78)),
+        plot.subtitle = element_text(face = "bold", hjust = 0.5, size = rel(1.1),
+                                     color = "grey35"),
+        plot.tag = element_text(face = "bold", size = 13, color = ACCENT),
+        plot.margin = margin(t = 4, r = 12, b = 4, l = 6 + 14.2, unit = "pt"))
+
+p_a5 + p_b5 + plot_layout(widths = c(1, 1.15)) +
+  plot_annotation(caption = sprintf(
+    "(a) AGB n = %d | AGC n = %d | neither n = %d  (of %d)   |   (b) n = %d with filled CCF, of %d",
+    sum(agb_ok), sum(agc_ok), n_neither, n_studies, sum(ccf_sum$n), n_studies
+  )) &
+  theme(plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **Columns:** (a) `AGB_estimate_ton_per_ha_std`, `AGC_estimate_ton_per_ha_std`; (b) `carbon conversion factor inclusion (%)_ std`
+- **Rule:** (a) Euler of whether the study reports AGB and/or AGC estimates; (b) study counts by CCF class among studies with a **non-blank** CCF (numeric values rounded to integer %); blank CCF excluded
+- **n studies:** (a) AGB = `r sum(agb_ok)`, AGC = `r sum(agc_ok)`, neither = `r n_neither`; (b) `r sum(ccf_sum$n)` with filled CCF, of `r n_studies`
+- **Not represented (IDs):** (b) blank `_std` CCF — `r fmt_excl(dados$id[is_blank(dados[[CCF_COL]])])`
+:::
+
+# Below-ground breakdown
+
+```{r}
+#| label: slide-6-bgb
+#| fig-width: 8.5
+#| fig-height: 6.6
+
+# --- Inner ring: coarse split (analysed vs not) -------------------------
+# "Below-ground compartments analysed" is placed FIRST (ymin = 0) so the
+# outer ring's own cumsum (also starting at 0) lands on exactly the same
+# angular span -- the same alignment trick used in the Wood Density slide,
+# where "Yes" is the first level and the outer ring only drills into it.
+bgb_inner_levels <- c("Analysed", "No additional compartments")
+bgb_inner_pal <- c(
+  "Analysed"                    = "#7C2D12",
+  "No additional compartments" = "#1B7A3E"
+)
+# Short display text for the inner-ring labels (kept compact so the long
+# "Analysed" wedge label doesn't overflow into the outer ring's own labels)
+bgb_inner_disp <- c(
+  "Analysed"                   = "Analysed",
+  "No additional compartments" = "No additional\ncompartments"
+)
+
+bgb_inner <- dados %>%
+  mutate(
+    regard_clean = str_to_lower(str_trim(other_compartments_analyzed_regard_to_carbon_std)),
+    bgb_level = ifelse(regard_clean == "yes", "Analysed", "No additional compartments")
+  ) %>%
+  count(bgb_level, name = "n") %>%
+  mutate(bgb_level = factor(bgb_level, levels = bgb_inner_levels)) %>%
+  arrange(bgb_level) %>%
+  mutate(ymax = cumsum(n), ymin = lag(ymax, default = 0), mid = (ymin + ymax) / 2)
+
+# --- Outer ring: breakdown of the "analysed" wedge only into its 3 BGB
+# categories (the "No additional compartments" angular span is left blank,
+# exactly like the "No / Locally developed / Not reported" span in Wood
+# Density); darkest = largest category, lightest = smallest
+bgb_outer <- dados %>%
+  filter(str_to_lower(str_trim(other_compartments_analyzed_regard_to_carbon_std)) == "yes") %>%
+  count(other_compartments_analyzed_description_std, name = "n") %>%
+  arrange(desc(n)) %>%
+  mutate(ymax = cumsum(n), ymin = lag(ymax, default = 0), mid = (ymin + ymax) / 2,
+         label = other_compartments_analyzed_description_std)
+
+bgb_outer_pal <- setNames(
+  colorRampPalette(c("#9A3412", "#FDBA74"))(nrow(bgb_outer)),
+  bgb_outer$label
+)
+bgb_fill_map <- c(bgb_inner_pal, bgb_outer_pal)
+
+bgb_inner_lab <- bgb_inner %>%
+  mutate(pct = n / sum(n),
+         lab_txt = sprintf("%s\n%d (%s)", bgb_inner_disp[as.character(bgb_level)],
+                           n, percent(pct, accuracy = 1)))
+
+# Same construction + label/halo technique as the Wood Density slide: both
+# rings use white bold text with a thin black halo (shadowtext) for
+# legibility, regardless of how dark the underlying fill colour is
+ggplot() +
+  geom_rect(data = bgb_inner, aes(xmin = 1, xmax = 2, ymin = ymin, ymax = ymax, fill = bgb_level),
+            color = "white", linewidth = 0.7) +
+  geom_rect(data = bgb_outer, aes(xmin = 2.05, xmax = 3.15, ymin = ymin, ymax = ymax, fill = label),
+            color = "white", linewidth = 0.7) +
+  shadowtext::geom_shadowtext(
+            data = bgb_inner_lab,
+            aes(x = 1.5, y = mid, label = lab_txt),
+            size = 3.4, color = "white", fontface = "bold", lineheight = 0.9,
+            bg.colour = "black", bg.r = 0.10) +
+  shadowtext::geom_shadowtext(
+            data = bgb_outer,
+            aes(x = 2.6, y = mid, label = sprintf("%s\n%d", str_wrap(label, 12), n)),
+            size = 2.9, color = "white", fontface = "bold", lineheight = 0.9,
+            bg.colour = "black", bg.r = 0.12) +
+  coord_polar(theta = "y") +
+  xlim(0, 3.15) +
+  scale_y_continuous(expand = c(0, 0)) +
+  scale_fill_manual(values = bgb_fill_map, guide = "none") +
+  labs(title = "Below-ground breakdown",
+       caption = sprintf("n = %d of %d studies  |  %d with a below-ground breakdown (outer ring)",
+                          sum(bgb_inner$n), n_studies, sum(bgb_outer$n))) +
+  theme_void(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = rel(1.1)),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 4)))
+```
+
+::: {.notes}
+- **Columns:** `other_compartments_analyzed_regard_to_carbon_std` (inner ring); `other_compartments_analyzed_description_std` (outer ring, studies with regard_to_carbon = yes only)
+- **Rule:** Sunburst / drill-down donut, same construction as the Wood Density slide. Inner ring: 2 coarse categories — "Below-ground compartments analysed" (`regard_to_carbon_std == "yes"`) vs. "No additional compartments"; outer ring: only the angular span of the "analysed" wedge is broken down into its 3 BGB categories (darkest = largest category, lightest = smallest); the "No additional compartments" span is left blank (not drilled down). Inner-ring labels in plain bold white; outer-ring labels via `shadowtext` (white text + thin black halo).
+- **n studies:** `r n_studies` total; `r sum(bgb_outer$n)` with a below-ground breakdown (fully broken down in the outer ring)
+- **Not represented (IDs):** none — all `r n_studies` shown
+:::
+
+# AGB reporting level
+
+```{r}
+#| label: slide-6b-species-reporting
+#| fig-width: 8.5
+#| fig-height: 6.6
+
+sp_levels <- c("By species", "Other (species info)", "By area / plot")
+# Line-wrapped display name requested for the "Other" slice
+sp_labels <- c(
+  "By species"           = "By species",
+  "Other (species info)" = "Other\n(species info)",
+  "By area / plot"       = "By area / plot"
+)
+# Ordered by level of species-level detail (green = richest / most detailed
+# reporting, amber = partial, slate-blue = area/plot-level only -- the
+# aggregate/baseline case, which is also the majority of studies)
+sp_palette <- c(
+  "By species"           = "#1B7A3E",
+  "Other (species info)" = "#C97B22",
+  "By area / plot"       = "#45607A"
+)
+
+df_sp <- dados %>%
+  mutate(
+    sp_raw = str_to_lower(str_trim(coalesce(`data by species are reported`, ""))),
+    level  = case_when(
+      str_starts(sp_raw, "yes")               ~ "By species",
+      str_detect(sp_raw, "other information") ~ "Other (species info)",
+      TRUE                                    ~ "By area / plot"
+    )
+  ) %>%
+  count(level) %>%
+  mutate(
+    pct   = n / sum(n),
+    level = factor(level, levels = sp_levels),
+    label = sprintf("%s\n%d (%s)", sp_labels[as.character(level)], n, percent(pct, accuracy = 1))
+  )
+
+ggplot(df_sp, aes(x = "", y = n, fill = level)) +
+  geom_col(width = 1, color = "white") +
+  geom_text(aes(label = label),
+            position = position_stack(vjust = 0.5),
+            color = "white", fontface = "bold", size = 3.8,
+            lineheight = 0.95) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(values = sp_palette, guide = "none") +
+  labs(title = "AGB reporting level",
+       caption = sprintf("n = %d of %d studies", sum(df_sp$n), n_studies)) +
+  theme_void(base_size = 12) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5, size = rel(1.1)),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 4)))
+```
+
+::: {.notes}
+- **Column:** `data by species are reported`
+- **Rule:** cells starting with `"yes"` -> **By species**; containing `"other information"` -> **Other (species info)**; remaining -> **By area / plot**. Colours ordered by level of species-level detail: green = richest (by species), amber = partial (other species info), slate-blue = area/plot-level only (baseline, majority of studies).
+- **n studies:** `r sum(df_sp$n)` of `r n_studies`
+- **Not represented (IDs):** none — all `r n_studies` shown
+:::
+
+# Reporting of AGB/AGC estimation error
+
+```{r}
+#| label: slide-7-error-reported
+#| fig-width: 8.5
+#| fig-height: 6.6
+
+# Proportional (area-scaled) Euler diagram of the "Yes" side of
+# Reported_AGB_AGC_Error -- same visual language as the "Biomass & carbon
+# reporting" diagram on slide 12a, but now for whether the ERROR (not the
+# value itself) was reported. "No" (the majority, 50 studies) cannot be
+# drawn as a set in a Venn/Euler sense, so it is called out separately below
+# the diagram instead of being force-fit into the circles.
+n_err_agb_only <- sum(dados$Reported_AGB_AGC_Error == "Yes, for AGB")
+n_err_agc_only <- sum(dados$Reported_AGB_AGC_Error == "Yes, for AGC")
+n_err_both     <- sum(dados$Reported_AGB_AGC_Error == "Yes, for both")
+n_err_no       <- sum(dados$Reported_AGB_AGC_Error == "No")
+
+euler_err <- eulerr::euler(c(
+  "AGB error"     = n_err_agb_only,
+  "AGC error"     = n_err_agc_only,
+  "AGB error&AGC error" = n_err_both
+))
+
+euler_grob_err <- grid::grid.grabExpr(
+  print(plot(euler_err,
+             fills      = list(fill = c("#E07A24", "#3F8F8A"), alpha = 0.55),
+             edges      = list(col = "grey30", lwd = 0.8),
+             labels     = list(col = "grey15", fontsize = 12, font = 2),
+             quantities = list(col = "grey10", fontsize = 11, font = 2),
+             legend     = FALSE))
+)
+
+ggplotify::as.ggplot(euler_grob_err) +
+  labs(title = "Reporting of AGB/AGC estimation error",
+       caption = sprintf("Not reported: %d of %d studies (%s)",
+                          n_err_no, n_studies, percent(n_err_no / n_studies, accuracy = 1))) +
+  theme(plot.title   = element_text(face = "bold", hjust = 0.5, size = rel(1.1)),
+        plot.caption = element_text(hjust = 0.5, size = rel(0.95), face = "bold",
+                                     color = "#C04A2B", margin = margin(t = 10)))
+```
+
+::: {.notes}
+- **Column:** `Reported_AGB_AGC_Error`
+- **Rule:** proportional (area-scaled) Euler diagram of the "Yes, for AGB" / "Yes, for AGC" / "Yes, for both" categories (circle and overlap **areas are proportional** to set sizes, drawn with `eulerr`), matching the style of the "Biomass & carbon reporting" diagram on slide 12a; "No" cannot be drawn as a set and is instead called out below the diagram
+- **n studies:** AGB error only = `r n_err_agb_only`, AGC error only = `r n_err_agc_only`, both = `r n_err_both`, not reported = `r n_err_no`, of `r n_studies`
+- **Not represented (IDs):** none — all `r n_studies` accounted for (in the diagram or the caption)
+:::
+
+# Type of the reported error
+
+```{r}
+#| label: slide-7b-error-type-metric
+#| fig-width: 11
+#| fig-height: 6.8
+
+df_err_tm <- dados %>%
+  mutate(etype_raw = str_trim(coalesce(Error_Type, ""))) %>%
+  filter(nzchar(etype_raw), !str_to_lower(etype_raw) %in% c("na", "n/a")) %>%
+  mutate(
+    etype = case_when(
+      str_detect(str_to_lower(etype_raw), "^type\\s*4") ~
+        "Type 4 (Among-plot / Landscape)",
+      str_detect(str_to_lower(etype_raw), "^type\\s*3") ~
+        "Type 3 (Within-plot sampling)",
+      str_detect(str_to_lower(etype_raw), "^type\\s*2") ~
+        "Type 2 (Allometric / Model selection)",
+      str_detect(str_to_lower(etype_raw), "^type\\s*1") ~
+        "Type 1 (Measurement)",
+      str_detect(str_to_lower(etype_raw), "multiple") ~
+        "Multiple",
+      TRUE ~ etype_raw
+    )
+  ) %>%
+  distinct(id, etype) %>%
+  count(etype, name = "n") %>%
+  mutate(
+    pct = n / sum(n),
+    etype = fct_reorder(etype, n)
+  )
+
+etype_pal <- setNames(
+  viridis::viridis(nrow(df_err_tm), begin = 0.15, end = 0.85),
+  as.character(df_err_tm$etype)
+)
+
+ggplot(df_err_tm, aes(x = etype, y = n, fill = etype)) +
+  geom_col(width = 0.65, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%d  (%s)", n, percent(pct, accuracy = 1))),
+            hjust = -0.12, size = 3.3, color = "grey25") +
+  coord_flip(clip = "off") +
+  scale_fill_manual(values = etype_pal, drop = FALSE) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.16))) +
+  labs(title = "Type of the reported error",
+       x = NULL, y = "Number of studies",
+       caption = sprintf("n = %d studies reporting an error, of %d",
+                          sum(df_err_tm$n), n_studies)) +
+  theme(panel.grid.major.y = element_blank(),
+        plot.title = element_text(face = "bold", hjust = 0.5))
+```
+
+::: {.notes}
+- **Column:** `Error_Type`
+- **Rule:** one bar per error type; every `Type 4 (...)` variant is collapsed into a single **Type 4 (Among-plot / Landscape)** bar; `Error_Metric` is not displayed
+- **n studies:** `r sum(df_err_tm$n)` reporting an error, of `r n_studies`
+:::
+
+# Climate envelope of study sites
+
+```{r}
+#| label: slide-climate-envelope
+#| fig-width: 10
+#| fig-height: 6.2
+
+df_clim <- dados %>%
+  filter(!is.na(precip_mm), !is.na(temp_c), !is.na(biome_short))
+n_clim_missing <- nrow(dados) - nrow(df_clim)
+
+ggplot(df_clim, aes(x = temp_c, y = precip_mm, color = biome_short)) +
+  geom_point(size = 3, alpha = 0.85, stroke = 0.3) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE,
+              linetype = "dashed", linewidth = 0.9) +
+  scale_color_manual(values = pal_biome_short, name = "Biome",
+                     guide = guide_legend(nrow = 3, byrow = TRUE)) +
+  scale_y_continuous(labels = label_comma()) +
+  labs(x = "Mean annual temperature (\u00B0C)",
+       y = "Annual precipitation (mm)",
+       caption = sprintf("n = %d of %d studies (%d missing climate data)",
+                          nrow(df_clim), n_studies, n_clim_missing)) +
+  theme(legend.text = element_text(size = rel(0.75)))
+```
+
+::: {.notes}
+- **Subtitle:** `r nrow(df_clim)` sites; `r n_clim_missing` missing climate data
+- **Columns:** `precipitation_year_mm_std`, `mean_temperature_celcius_std`, `biome`
+- **Rule:** first numeric extracted from each climate `_std` cell; biome shortened via `short_biome()`; points coloured by biome; dashed OLS trend per biome
+- **n:** `r nrow(df_clim)` of `r n_studies`
+:::
+
+# Restoration age by biomass assessment method
+
+```{r}
+#| label: slide-age-biomass-method
+#| fig-width: 11
+#| fig-height: 6.4
+
+age_breaks <- c(-Inf, 5, 10, 20, 30, 50, Inf)
+age_labels <- c("0\u20135", "6\u201310", "11\u201320",
+                "21\u201330", "31\u201350", ">50")
+
+df_age_bm <- dados_long %>%
+  filter(!is.na(age_obs), !is_blank(biomass_method)) %>%
+  mutate(
+    age_class = cut(age_obs, breaks = age_breaks, labels = age_labels, right = TRUE),
+    biomass_method = factor(
+      biomass_method,
+      levels = intersect(names(pal_biomass_method), unique(as.character(biomass_method)))
+    )
+  ) %>%
+  count(age_class, biomass_method, .drop = FALSE)
+
+n_no_age_bm <- n_studies - (dados_long %>%
+  filter(!is.na(age_obs)) %>% pull(id) %>% n_distinct())
+
+ggplot(df_age_bm, aes(x = age_class, y = n, fill = biomass_method)) +
+  geom_col(position = position_stack(), color = "white", linewidth = 0.4) +
+  geom_text(data = subset(df_age_bm, n > 0),
+            aes(label = n),
+            position = position_stack(vjust = 0.5),
+            color = "white", fontface = "bold", size = 3.0) +
+  scale_fill_manual(
+    values = pal_biomass_method,
+    name   = "Biomass assessment method",
+    labels = function(x) stringr::str_wrap(x, width = 28),
+    drop   = TRUE
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  labs(title = "Restoration age by biomass assessment method",
+       x = "Restoration age (years)", y = "Number of observations",
+       caption = sprintf("n = %d age observations (%d studies without interpretable age)",
+                          sum(df_age_bm$n), n_no_age_bm)) +
+  theme(legend.text = element_text(size = rel(0.72), lineheight = 1.05),
+        legend.key.height = unit(1.05, "lines"))
+```
+
+::: {.notes}
+- **Subtitle:** Per-observation ages; `r n_no_age_bm` studies without interpretable age
+- **Columns:** `restoration_age_years_std` (`;`-expanded), `method for biomass assessment` (exact CSV classes)
+- **Rule:** age observations bucketed into 6 ordinal classes; stacked by the raw biomass-assessment classes (no invented short labels)
+- **n:** `r sum(df_age_bm$n)` age observations
+:::
+
+# Previous land use before restoration
+
+```{r}
+#| label: slide-previous-land-use
+#| fig-width: 10
+#| fig-height: 6.5
+
+src_col_lu <- if ("previous_land_use_classes" %in% names(dados))
+  "previous_land_use_classes" else "previous_land_use_std"
+
+df_lu <- mention_table(dados[[src_col_lu]]) %>%
+  mutate(category = fct_reorder(category, n))
+
+ggplot(df_lu, aes(x = n, y = category)) +
+  geom_col(aes(fill = n), width = 0.78, show.legend = FALSE) +
+  geom_text(aes(label = n), hjust = -0.25, size = 3.2, color = "grey25") +
+  scale_fill_viridis_c(option = "F", direction = -1, begin = 0.10, end = 0.90) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +
+  labs(title = "Previous land use before restoration",
+       x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d mentions, of %d studies", sum(df_lu$n), n_studies)) +
+  theme(panel.grid.major.y = element_blank())
+```
+
+::: {.notes}
+- **Subtitle:** Source: `r src_col_lu` — multi-category cells split by ;
+- **Column:** `r src_col_lu`
+- **Rule:** `;`-split mentions; bars sorted by decreasing frequency
+- **n mentions:** `r sum(df_lu$n)`
+:::
+
+# Top allometric equations per biome
+
+```{r}
+#| label: slide-eq-per-biome
+#| fig-width: 12.5
+#| fig-height: 8.2
+
+big_biomes <- dados %>%
+  filter(!is.na(biome_short)) %>%
+  count(biome_short) %>%
+  filter(n >= 3) %>%
+  pull(biome_short)
+
+mentions_biome <- dados %>%
+  filter(!is.na(biome_short), !is_blank(.data[[eq_col]]),
+         biome_short %in% big_biomes) %>%
+  transmute(id, group_var = biome_short,
+            eqs = str_split(.data[[eq_col]], ";")) %>%
+  tidyr::unnest_longer(eqs) %>%
+  mutate(equation = str_trim(eqs)) %>%
+  filter(nzchar(equation),
+         !equation %in% c("Not reported", "Destructive method")) %>%
+  # One row per study-equation; per_group_top() also uses n_distinct(id).
+  distinct(id, group_var, equation)
+
+df_eq_biome <- per_group_top(mentions_biome, top_n = 8)
+
+plot_per_group(df_eq_biome,
+  "Top allometric equations per biome",
+  ncol = 2,
+  fig_caption = sprintf("n = %d study-equation pairs shown, across %d biomes (n >= 3 studies each)",
+                        sum(df_eq_biome$n), length(big_biomes)))
+```
+
+::: {.notes}
+- **Subtitle:** Each panel: top 8 equations within that biome (biomes with n ≥ 3 studies)
+- **Columns:** `biome`, `allometric_equation_reference_std`
+- **Rule:** biomes with ≥ 3 studies; equations `;`-split; **each study counts once per equation**; top 8 per biome; strip labels wrapped to 2+ lines
+- **n study-equation pairs shown:** `r sum(df_eq_biome$n)`
+:::
+
+# Top allometric equations per restoration-age range
+
+```{r}
+#| label: slide-eq-per-age
+#| fig-width: 12
+#| fig-height: 7.4
+
+age_labels_eq <- c("0\u20135 yr", "6\u201310 yr", "11\u201320 yr",
+                   "21\u201330 yr", "31\u201350 yr", ">50 yr")
+
+mentions_age <- dados_long %>%
+  filter(!is.na(age_obs), !is_blank(allometric_equation_reference_std)) %>%
+  mutate(age_class = cut(age_obs, breaks = age_breaks,
+                         labels = age_labels_eq, right = TRUE)) %>%
+  transmute(id, group_var = as.character(age_class),
+            eqs = str_split(allometric_equation_reference_std, ";")) %>%
+  tidyr::unnest_longer(eqs) %>%
+  mutate(equation = str_trim(eqs)) %>%
+  filter(nzchar(equation),
+         !equation %in% c("Not reported", "Destructive method")) %>%
+  # One count per STUDY per age class: a study with e.g. "5;5;5" ages and a
+  # single equation is one mention in "0-5 yr", not three.
+  distinct(id, group_var, equation)
+
+age_group_totals <- mentions_age %>%
+  group_by(group_var) %>%
+  summarise(group_total = n_distinct(id), .groups = "drop")
+
+df_eq_age <- mentions_age %>%
+  group_by(group_var, equation) %>%
+  summarise(n = n_distinct(id), .groups = "drop") %>%
+  arrange(desc(n)) %>%
+  group_by(group_var) %>%
+  slice_max(order_by = n, n = 6, with_ties = FALSE) %>%
+  ungroup() %>%
+  left_join(age_group_totals, by = "group_var") %>%
+  mutate(group_var = factor(group_var, levels = age_labels_eq),
+         panel = paste0(as.character(group_var), "\n(n = ", group_total, ")"),
+         panel = fct_reorder(panel, as.integer(group_var)))
+
+ggplot(df_eq_age, aes(x = n, y = tidytext::reorder_within(equation, n, panel),
+                      fill = panel)) +
+  geom_col(width = 0.78, show.legend = FALSE) +
+  geom_text(aes(label = n), hjust = -0.18, size = 2.8, color = "grey25") +
+  tidytext::scale_y_reordered() +
+  facet_wrap(~ panel, ncol = 3, scales = "free") +
+  scale_fill_viridis_d(option = "C", begin = 0.20, end = 0.80) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.30)),
+                     breaks = scales::pretty_breaks(3)) +
+  labs(title = "Top allometric equations per restoration-age range",
+       x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d study-equation pairs shown, across %d age ranges",
+                         sum(df_eq_age$n), n_distinct(df_eq_age$group_var))) +
+  theme(panel.grid.major.y = element_blank(),
+        axis.text.y = element_text(size = rel(0.72)),
+        strip.text  = element_text(size = rel(0.85), lineheight = 1.1),
+        strip.clip  = "off")
+```
+
+::: {.notes}
+- **Subtitle:** Each panel: top 6 equations within that age range, decreasing order
+- **Columns:** `restoration_age_years_std` (`;`-expanded), `allometric_equation_reference_std`
+- **Rule:** age bucketed into 6 classes; equations `;`-split; **each study counts once per equation per age class** (a study with repeated ages no longer inflates its own equation); top 6 per age range independently
+- **n mentions shown:** `r sum(df_eq_age$n)`
+:::
+
+# Restoration method
+
+```{r}
+#| label: slide-restoration-method
+#| fig-width: 9.5
+#| fig-height: 5.2
+
+df_rest_method <- dados %>%
+  filter(!is_blank(method)) %>%
+  count(method, sort = TRUE) %>%
+  mutate(pct = n / sum(n),
+         method = factor(method, levels = method))
+
+ggplot(df_rest_method, aes(x = n, y = fct_rev(method), fill = method)) +
+  geom_col(width = 0.65, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%d  (%s)", n, percent(pct, accuracy = 1))),
+            hjust = -0.10, size = 3.3, color = "grey25") +
+  scale_fill_manual(values = pal_method) +
+  scale_y_discrete(labels = pal_method_label) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.22))) +
+  labs(title = "Restoration method",
+       x = "Number of studies", y = NULL,
+       caption = sprintf("n = %d of %d studies", sum(df_rest_method$n), n_studies)) +
+  theme(panel.grid.major.y = element_blank())
+```
+
+::: {.notes}
+- **Subtitle:** Categories taken directly from the master CSV (decreasing order)
+- **Column:** `method`
+- **Rule:** study-level counts; labels remapped via `pal_method_label`
+- **n:** `r sum(df_rest_method$n)` of `r n_studies`
+:::
+
+# AGB trajectory along restoration age (by method)
+
+```{r}
+#| label: slide-agb-age-by-method
+#| fig-width: 10
+#| fig-height: 6.2
+
+df_agb_age_all <- dados_long %>%
+  filter(!is.na(agb_obs), !is.na(age_obs), !is_blank(method)) %>%
+  mutate(method = factor(method, levels = names(pal_method)))
+
+df_agb_age <- df_agb_age_all %>% filter(agb_obs <= 500)
+n_agb_over500 <- nrow(df_agb_age_all) - nrow(df_agb_age)
+
+ggplot(df_agb_age, aes(x = age_obs, y = agb_obs, color = method)) +
+  geom_point(size = 2.2, alpha = 0.75, stroke = 0.3) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE,
+              linetype = "dashed", linewidth = 0.9) +
+  scale_color_manual(values = pal_method, name = "Method",
+                     labels = pal_method_label) +
+  scale_y_continuous(labels = label_comma(), limits = c(0, 500)) +
+  labs(title = "AGB trajectory along restoration age",
+       x = "Restoration age (years)",
+       y = expression("AGB (Mg ha"^{-1}*")"),
+       caption = sprintf("n = %d observations plotted (%d with AGB > 500 excluded)",
+                          nrow(df_agb_age), n_agb_over500)) +
+  theme(legend.text = element_text(size = rel(0.85)))
+```
+
+::: {.notes}
+- **Subtitle:** `r nrow(df_agb_age)` observations (AGB ≤ 500); `r n_agb_over500` excluded
+- **Columns:** `AGB_estimate_ton_per_ha_std`, `restoration_age_years_std`, `method` (`;`-aligned via `dados_long`)
+- **Rule:** one point per chronosequence observation on a single plot; coloured by restoration method; dashed OLS trend per method; observations with AGB > 500 excluded for scale
+- **n observations:** `r nrow(df_agb_age)` plotted (`r n_agb_over500` with AGB > 500 excluded)
+:::
+
+# Total area sampled (log scale)
+
+```{r}
+#| label: slide-area-sampled
+#| fig-width: 10
+#| fig-height: 5.2
+
+df_sampled <- dados %>%
+  filter(!is.na(sampled_m2), sampled_m2 > 0)
+n_studies_samp <- nrow(df_sampled)
+
+ggplot(df_sampled, aes(x = sampled_m2)) +
+  geom_histogram(fill = OK_BLUE, color = "white", bins = 14) +
+  scale_x_log10(labels = label_comma()) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  labs(title = "Total area sampled per study",
+       x = expression("Total area sampled (m"^2*", log scale)"),
+       y = "Number of studies",
+       caption = sprintf("n = %d of %d studies",
+                          n_studies_samp, n_studies))
+```
+
+::: {.notes}
+- **Subtitle:** `r n_studies_samp` studies with a positive total sampled area
+- **Column:** `total area sampled/ site (m2)`; semicolon-separated values summed within each study (equivalent to `_SUM`)
+- **Rule:** one total value per study; histogram on log10 scale
+- **n:** `r n_studies_samp` of `r n_studies` studies
+:::
+
+# Total area sampled (linear scale)
+
+```{r}
+#| label: slide-area-sampled-linear
+#| fig-width: 10
+#| fig-height: 5.2
+
+ggplot(df_sampled, aes(x = sampled_m2)) +
+  geom_histogram(fill = OK_BLUE, color = "white", bins = 14) +
+  scale_x_continuous(labels = label_comma()) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  labs(title = "Total area sampled per study",
+       x = expression("Total area sampled (m"^2*", linear scale)"),
+       y = "Number of studies",
+       caption = sprintf("n = %d of %d studies",
+                          n_studies_samp, n_studies))
+```
+
+::: {.notes}
+- **Subtitle:** Linear-scale companion to the preceding log-scale histogram
+- **Column:** `total area sampled/ site (m2)`; semicolon-separated values summed within each study (equivalent to `_SUM`)
+- **Rule:** one total value per study; no logarithmic transformation
+- **n:** `r n_studies_samp` of `r n_studies` studies
+:::
+
+# Total restored area (hectares)
+
+```{r}
+#| label: slide-area-restored-ha
+#| fig-width: 10
+#| fig-height: 5.2
+
+df_rest_ha <- dados %>%
+  filter(!is.na(restored_ha), restored_ha > 0)
+
+ggplot(df_rest_ha, aes(x = restored_ha)) +
+  geom_histogram(fill = OK_TEAL, color = "white", bins = 14) +
+  scale_x_log10(labels = label_comma()) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.08))) +
+  labs(title = "Total restored area per study",
+       x = "Total restored area (ha, log scale)",
+       y = "Number of studies",
+       caption = sprintf("n = %d of %d studies", nrow(df_rest_ha), n_studies))
+```
+
+::: {.notes}
+- **Subtitle:** `r nrow(df_rest_ha)` studies with parseable area (from total_area_restored_m2_raw → ha)
+- **Column:** `total_area_restored_m2_raw` (unit-aware → m², ÷ 10 000 → ha)
+- **Rule:** histogram on log10 hectares; free-text / non-numeric cells dropped
+- **n:** `r nrow(df_rest_ha)` of `r n_studies`
+:::
+
+# Sampling intensity (% of restored area sampled)
+
+```{r}
+#| label: slide-pct-sampled
+#| fig-width: 10
+#| fig-height: 5.6
+
+# Use the sheet column Divisao directly and create explicit classes.
+# Exact 100% is its own class, so it cannot be lost at a histogram edge
+# (a ggplot histogram/limits(0,100) silently drops points sitting exactly
+# on the boundary -- this is what caused the earlier "no 100% bar" bug).
+# A sampling intensity of exactly 0% cannot exist (every study sampled
+# something), so there is no separate "0%" class: the sheet shows 0,00% only
+# because `Divisao` is rounded to two decimals (e.g. id a044 is really
+# 2400 / 416,800,000 = 0.0006%). All of those belong in "<1%".
+pct_levels <- c(
+  "<1%", "1 \u2013 <5%", "5 \u2013 <10%", "10 \u2013 <25%",
+  "25 \u2013 <50%", "50 \u2013 <80%", "80 \u2013 <100%", "100%"
+)
+
+df_pct <- dados %>%
+  filter(!is.na(divisao_pct), is.finite(divisao_pct), divisao_pct >= 0) %>%
+  mutate(
+    pct_class = case_when(
+      divisao_pct < 1    ~ "<1%",
+      divisao_pct < 5    ~ "1 \u2013 <5%",
+      divisao_pct < 10   ~ "5 \u2013 <10%",
+      divisao_pct < 25   ~ "10 \u2013 <25%",
+      divisao_pct < 50   ~ "25 \u2013 <50%",
+      divisao_pct < 80   ~ "50 \u2013 <80%",
+      divisao_pct < 100  ~ "80 \u2013 <100%",
+      TRUE                ~ "100%"
+    ),
+    pct_class = factor(pct_class, levels = pct_levels)
+  ) %>%
+  count(pct_class, .drop = FALSE)
+
+n_div_filled <- sum(!is.na(dados$divisao_pct))
+n_div_100    <- sum(dados$divisao_pct >= 100, na.rm = TRUE)
+
+ggplot(df_pct, aes(x = pct_class, y = n)) +
+  geom_col(fill = "#E07A24", color = "white", width = 0.78) +
+  geom_text(aes(label = n), vjust = -0.3, size = 3.1,
+            fontface = "bold", color = "grey25") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(title = "Sampling intensity",
+       x = "% of restored area sampled (Divisao)",
+       y = "Number of studies",
+       caption = sprintf("n = %d of %d studies with Divisao (%d at 100%%)",
+                          n_div_filled, n_studies, n_div_100)) +
+  theme(axis.text.x = element_text(angle = 35, hjust = 1, size = rel(0.78)))
+```
+
+::: {.notes}
+- **Column:** `Divisao` parsed as percentage (`divisao_pct`)
+- **Rule:** explicit mutually exclusive classes; exact 100% is its own bar (this is what previous histogram/limits(0,100) versions silently dropped)
+- **No "0%" class:** a sampling intensity of exactly zero is impossible; the three studies showing `0,00%` in the sheet are only rounded to two decimals (a033 = 15,400/372,420,000 ≈ 0.004%, a044 ≈ 0.0006%, a136 ≈ 0.004%), so they are counted in `<1%`
+- **n:** `r n_div_filled` studies with Divisao; `r n_div_100` at 100%; IDs = `r paste(sort_ids(dados$id[!is.na(dados$divisao_pct) & dados$divisao_pct >= 100]), collapse = ", ")`
+:::
+
+# Total area sampled vs restored
+
+```{r}
+#| label: slide-sampled-vs-restored
+#| fig-width: 10
+#| fig-height: 6.5
+
+df_scatter <- dados %>%
+  filter(!is.na(restored_m2), restored_m2 > 0,
+         !is.na(sampled_m2),  sampled_m2  > 0)
+
+# Use Divisao from the sheet (sampled/restored %). Fallback: pct_sampled.
+ids_divisao_ge_80 <- dados %>%
+  filter(!is.na(divisao_pct), divisao_pct >= 80) %>%
+  pull(id) %>%
+  sort_ids()
+
+ggplot(df_scatter, aes(x = restored_m2, y = sampled_m2)) +
+  geom_point(size = 3, alpha = 0.6, color = OK_BLUE) +
+  geom_smooth(method = "lm", formula = y ~ x, se = TRUE,
+              color = OK_RED, fill = "grey80",
+              linetype = "dashed", linewidth = 0.9) +
+  scale_x_log10(
+    breaks = 10^(1:10),
+    labels = function(x) log10(x)
+  ) +
+  scale_y_log10(
+    breaks = 10^(1:10),
+    labels = function(x) log10(x)
+  ) +
+  labs(title = "Total area sampled vs. total area restored",
+       x = expression("Total area restored (log"[10]*" m"^2*")"),
+       y = expression("Total area sampled (log"[10]*" m"^2*")"),
+       caption = sprintf("n = %d of %d studies (points labelled by id when restored area >= 1e5 m2)",
+                          nrow(df_scatter), n_studies)) +
+  theme(plot.title = element_text(face = "bold", color = ACCENT))
+```
+
+::: {.notes}
+- **Subtitle:** `r nrow(df_scatter)` studies with both areas; axes show log10 values (e.g. 4 = 10,000 m²)
+- **Columns:** `total area sampled/ site (m2)` (`;` parts summed), `total_area_restored_m2_raw` (unit-aware → m²)
+- **Rule:** both areas > 0; log–log scatter with dashed OLS trend
+- **IDs with Divisao ≥ 80% (sampled/restored):** `r length(ids_divisao_ge_80)` — `r paste(ids_divisao_ge_80, collapse = ", ")`
+- **n:** `r nrow(df_scatter)` of `r n_studies`
+:::
+
+# Restored area vs sampling intensity (Divisao)
+
+```{r}
+#| label: slide-area-vs-divisao
+#| fig-width: 10
+#| fig-height: 6.5
+
+df_area_div <- dados %>%
+  filter(!is.na(restored_m2), restored_m2 > 0,
+         !is.na(divisao_pct), is.finite(divisao_pct))
+
+ggplot(df_area_div, aes(x = restored_m2, y = divisao_pct)) +
+  geom_point(size = 3, alpha = 0.65, color = OK_BLUE) +
+  geom_smooth(method = "lm", formula = y ~ x, se = TRUE,
+              color = OK_RED, fill = "grey80",
+              linetype = "dashed", linewidth = 0.9) +
+  scale_x_log10(breaks = 10^(1:10), labels = function(x) log10(x)) +
+  scale_y_continuous(limits = c(0, 105),
+                     breaks = c(0, 25, 50, 80, 100),
+                     labels = function(x) paste0(x, "%")) +
+  labs(title = "Sampling intensity vs. total restored area",
+       x = expression("Total area restored (log"[10]*" m"^2*")"),
+       y = "Sampling intensity (Divisao, %)",
+       caption = sprintf("n = %d of %d studies", nrow(df_area_div), n_studies)) +
+  theme(plot.title = element_text(face = "bold", color = ACCENT))
+```
+
+::: {.notes}
+- **Subtitle:** `r nrow(df_area_div)` studies with restored area and Divisao
+- **Columns:** `total_area_restored_m2_raw` → `restored_m2`; `Divisao` → `divisao_pct`
+- **Rule:** same studies as the log–log area scatter, but Y is the sheet sampling intensity %
+- **n:** `r nrow(df_area_div)` of `r n_studies`
+:::
+
+# Chave (2004) error typology among reporters
+
+```{r}
+#| label: slide-error-chave
+#| fig-width: 11
+#| fig-height: 6.2
+
+n_rep_err <- sum(dados$reports_error)
+n_no_err  <- sum(!dados$reports_error)
+
+df_chave <- dados %>%
+  filter(reports_error) %>%
+  count(error_chave, .drop = FALSE) %>%
+  filter(n > 0, error_chave != "Not reported") %>%
+  mutate(pct = n / sum(n),
+         error_chave = fct_rev(error_chave))
+
+ggplot(df_chave, aes(x = n, y = error_chave, fill = error_chave)) +
+  geom_col(width = 0.72, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%d  (%s)", n, percent(pct, accuracy = 1))),
+            hjust = -0.08, size = 3.3, color = "grey25") +
+  scale_fill_manual(values = pal_chave, drop = FALSE) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.22))) +
+  labs(title = "What uncertainty did studies quantify? (Chave 2004)",
+       x = "Number of studies (reporters only)", y = NULL,
+       caption = sprintf("n = %d reporters of %d studies (%d report no error)",
+                          n_rep_err, n_studies, n_no_err)) +
+  theme(panel.grid.major.y = element_blank())
+```
+
+::: {.notes}
+- **Companion to Fig. 27:** among the `r n_rep_err` studies that report error (`r n_no_err` report none)
+- **Column:** `Error_Type` mapped to Chave's 4 classes (+ Multiple)
+- **Collection tip:** replace the free-text `Error_Type` with a closed list of these 4 options
+- **n:** `r n_rep_err` reporters of `r n_studies`
+:::
+
+# Chave error type by biomass assessment method
+
+```{r}
+#| label: slide-error-scope-mix
+#| fig-width: 12
+#| fig-height: 6.8
+
+df_scope_err <- dados %>% filter(reports_error, !is.na(eq_scope))
+
+scope_n <- df_scope_err %>% count(eq_scope, name = "n_scope", .drop = FALSE)
+
+df_scope_mix <- df_scope_err %>%
+  filter(error_chave != "Not reported") %>%
+  count(eq_scope, error_chave, .drop = FALSE) %>%
+  left_join(scope_n, by = "eq_scope") %>%
+  filter(n_scope > 0)
+
+scope_labels <- setNames(
+  sprintf("%s\n(n = %d)", str_wrap(as.character(scope_n$eq_scope), 22), scope_n$n_scope),
+  as.character(scope_n$eq_scope)
+)
+
+ggplot(df_scope_mix, aes(x = eq_scope, y = n, fill = error_chave)) +
+  geom_col(position = "fill", width = 0.7, color = "white", linewidth = 0.3) +
+  geom_text(data = subset(df_scope_mix, n > 0), aes(label = n),
+            position = position_fill(vjust = 0.5),
+            color = "white", fontface = "bold", size = 3.1) +
+  scale_fill_manual(values = pal_chave, name = "Chave (2004) class", drop = FALSE) +
+  scale_y_continuous(labels = percent_format(accuracy = 1),
+                     expand = expansion(mult = c(0, 0.02))) +
+  scale_x_discrete(labels = scope_labels, drop = TRUE) +
+  coord_cartesian(clip = "off") +
+  labs(title = "Which uncertainty type, by biomass assessment method",
+       x = NULL, y = "Share of studies reporting error",
+       caption = sprintf("n = %d studies that report error (of %d)",
+                          nrow(df_scope_err), n_studies)) +
+  theme(legend.text = element_text(size = rel(0.68)),
+        legend.key.height = unit(1.0, "lines"),
+        axis.text.x = element_text(size = rel(0.68), lineheight = 1.05))
+```
+
+::: {.notes}
+- **Subtitle:** `r nrow(df_scope_err)` studies that report error, split by biomass method
+- **Column:** `method for biomass assessment`, kept with its original CSV classes (no grouping)
+- **n per class:** `r paste(sprintf("%s = %d", scope_n$eq_scope, scope_n$n_scope), collapse = "; ")`
+- **Chave class:** `Error_Type` mapped to types 1–4 (+ Multiple)
+:::
+
+# Does error differ between biomass assessment methods?
+
+```{r}
+#| label: slide-error-local-generic
+#| fig-width: 13
+#| fig-height: 7
+
+ERR_CAP <- 100  # Mg/ha — display cap for panel (b) only
+ERR_CAP_A <- 100  # Mg/ha — same display cap as panel (b)
+TREND_MIN_N <- 5  # minimum n per class to draw an OLS trend line in panel (a)
+
+# Drop the two sparse biomass-method classes (n = 1–2 studies with numeric
+# absolute error): they are not representative and clutter both panels.
+eq_scope_sparse <- c(
+  "Assessed through wood volume",
+  "Destructive harvesting with proportional extrapolation"
+)
+
+# Studies that report an error but have no value we can put on the SE scale:
+# none of the six standardized SE / SD / 95% CI columns is filled (error only
+# shown graphically, in other units, ...), or the SD has no usable n.
+n_metric_excl <- dados %>%
+  filter(reports_error, !is.na(eq_scope), !eq_scope %in% eq_scope_sparse,
+         is.na(err_se_std)) %>%
+  nrow()
+
+# Studies dropped because error and estimate are inconsistent (see setup).
+ids_implausible <- sort_ids(dados$id[dados$err_implausible])
+
+# ONE shared set of studies for BOTH error slides (absolute and relative) and
+# for both panels of each, so every panel reports exactly the same n and the
+# absolute and relative views are strictly comparable. A study is in only if
+# it reports error, its Error_Metric converts onto the SE scale, it has a mean
+# AGB (needed by panel (a) and by the relative error) and its biomass method
+# is not one of the sparse classes.
+df_err_common <- dados %>%
+  filter(reports_error, !is.na(err_se_std), err_se_std > 0,
+         !is.na(agb_for_err), agb_for_err > 0, !err_implausible,
+         !is.na(eq_scope), !eq_scope %in% eq_scope_sparse) %>%
+  mutate(eq_scope = droplevels(eq_scope))
+
+# Studies with a standardizable error but no mean biomass (neither AGB nor AGC).
+n_no_agb <- dados %>%
+  filter(reports_error, !is.na(err_se_std), err_se_std > 0, !is.na(eq_scope),
+         !eq_scope %in% eq_scope_sparse, is.na(agb_for_err) | agb_for_err <= 0) %>%
+  nrow()
+
+df_err_agb_all <- df_err_common
+df_err_agb <- df_err_agb_all %>% filter(err_se_std <= ERR_CAP_A)
+n_err_out_a <- nrow(df_err_agb_all) - nrow(df_err_agb)
+
+df_box_all <- df_err_common
+df_box    <- df_box_all %>% filter(err_se_std <= ERR_CAP)
+n_err_out <- nrow(df_box_all) - nrow(df_box)
+n_sparse_excl <- sum(dados$reports_error & !is.na(dados$err_se_std) &
+                       dados$err_se_std > 0 & !is.na(dados$eq_scope) &
+                       dados$eq_scope %in% eq_scope_sparse)
+
+pal_eq_scope_plot <- pal_eq_scope[names(pal_eq_scope) %in% levels(df_box_all$eq_scope)]
+
+# n per class actually plotted in panel (b) -- shown on the axis itself so a
+# small sample (e.g. n = 3) is never mistaken for a robust comparison.
+n_box_class <- df_box %>% count(eq_scope, .drop = FALSE)
+lab_box_class <- setNames(sprintf("%s\n(n = %d)", str_wrap(n_box_class$eq_scope, 14), n_box_class$n),
+                           as.character(n_box_class$eq_scope))
+
+# Only draw an OLS trend line for classes with enough points (n >= TREND_MIN_N);
+# a line fit through 1-2 points is not a trend, it is noise.
+trend_classes_a <- df_err_agb %>% count(eq_scope) %>% filter(n >= TREND_MIN_N) %>% pull(eq_scope)
+df_trend_a <- df_err_agb %>% filter(eq_scope %in% trend_classes_a)
+
+p_a <- ggplot(df_err_agb, aes(x = agb_for_err, y = err_se_std, color = eq_scope)) +
+  geom_point(size = 2.8, alpha = 0.8, stroke = 0.3) +
+  geom_smooth(data = df_trend_a, method = "lm", formula = y ~ x, se = FALSE,
+              linetype = "dashed", linewidth = 0.8) +
+  scale_color_manual(values = pal_eq_scope_plot, name = "Biomass assessment method",
+                     labels = function(x) str_wrap(x, 30), drop = TRUE) +
+  scale_x_continuous(labels = label_comma()) +
+  scale_y_continuous(labels = label_comma()) +
+  labs(tag = "(a)",
+       x = expression("Mean biomass (Mg ha"^{-1}*"): AGB, or AGC "%/%" 0.47"),
+       y = expression("Standardized error, SE-scale (Mg ha"^{-1}*")")) +
+  theme(legend.position = "bottom", legend.direction = "vertical",
+        legend.text = element_text(size = rel(0.6), lineheight = 1.0),
+        legend.key.height = unit(1.5, "lines"))
+
+p_b <- ggplot(df_box, aes(x = eq_scope, y = err_se_std, fill = eq_scope)) +
+  geom_boxplot(width = 0.55, outlier.alpha = 0.6, show.legend = FALSE) +
+  scale_fill_manual(values = pal_eq_scope_plot, drop = TRUE) +
+  scale_y_continuous(labels = label_comma()) +
+  scale_x_discrete(labels = lab_box_class, drop = TRUE) +
+  labs(tag = "(b)", x = NULL,
+       y = expression("Standardized error, SE-scale (Mg ha"^{-1}*")"),
+       caption = str_wrap(sprintf(
+         "Hidden above the %d Mg/ha display cap: %d in (a), %d in (b). Excluded from both panels: %d sparse-method, %d with no value on the SE scale, %d without mean biomass, %d inconsistent (%s).",
+         ERR_CAP, n_err_out_a, n_err_out, n_sparse_excl, n_metric_excl, n_no_agb,
+         length(ids_implausible), paste(ids_implausible, collapse = ", ")), 60)) +
+  theme(axis.text.x = element_text(size = rel(0.6), lineheight = 1.0),
+        plot.caption = element_text(size = rel(0.7), color = "grey35", hjust = 0))
+
+p_a + p_b + plot_layout(widths = c(1.15, 1)) +
+  plot_annotation(
+    title = "Does error differ between biomass assessment methods? (SD/CI standardized onto the SE scale)",
+    caption = sprintf(
+    "n = %d studies in both panels (same set as the relative-error slide)",
+    nrow(df_err_agb)
+  )) &
+  theme(plot.title = element_text(face = "bold", size = 10.5, hjust = 0.5),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **Question:** does reported uncertainty differ between literature equations and locally developed / destructive approaches?
+- **Where the numbers come from:** the dedicated standardized columns `AGB_SE_std`, `AGB_SD_std`, `` `AGB_95% Confidence Interval_std` `` and their AGC counterparts -- **not** the free-text `Absolute_Error_Mg_ha`, which mixes AGB and AGC in a single cell and does not say which statistic each number is. Within a study the preference is SE > 95% CI > SD, and the error always comes from the same pool as the estimate
+- **Why "standardized onto the SE scale":** SE, SD and 95% CI are not comparable magnitudes (SD is ~sqrt(n) times larger than SE), so pooling them raw -- as an earlier version of this figure did -- is wrong. We convert instead: `SE = SD / sqrt(n)` and `SE = (95% CI half-width) / 1.96`
+- **n for the SD conversion:** the extraction column `` `n areas (restored) evaluated` ``, i.e. the number of replicates the mean ± error was computed over. It agrees exactly with `total area sampled ÷ plot size` in 21 of the 22 SD studies where both exist, and additionally covers studies with no sampled-area value (id 182). `` `sample's number` `` is **not** used: it counts measured individuals / soil cores, not replicates (id 560: 1050 vs 14; id 377: 750 vs 16)
+- **95% CI cells:** they store the **full interval** ("78.46–152.46"), so the half-width is (upper − lower)/2; cells with a single number are already the ± half-width. Reading those cells as a value (as before) inflated ids 112, a059 and a019 to ~50% relative error
+- **AGC → biomass:** studies reporting only carbon enter via the IPCC fraction (C = biomass × 0.47), applied to both the estimate and its error. For the **relative** error the factor cancels out, so it only affects the absolute-error axis. `r sum(dados$reports_error & dados$agb_for_err_src == "AGC / 0.47", na.rm = TRUE)` of the error-reporting studies come in this way
+- **Excluded (no value on the SE scale):** `r n_metric_excl` studies -- none of the six standardized error columns is filled (error only shown graphically or in other units), or the SD has no usable n
+- **Excluded (inconsistent extraction):** `r length(ids_implausible)` study(ies) (`r paste(ids_implausible, collapse = ", ")`) with a standard error above half of the mean, which means error and estimate are not describing the same quantity -- see the data check for the exact cells to re-verify
+- **(a)** standardized error vs mean AGB, coloured by `method for biomass assessment`; a dashed OLS trend line is drawn **only** for classes with n ≥ `r TREND_MIN_N`; `r n_err_out_a` observation(s) above `r ERR_CAP_A` Mg/ha hidden **only** from the plot for readability
+- **(b)** distribution of standardized error per method class; `r n_err_out` observation(s) above `r ERR_CAP` Mg/ha are hidden **only** from the plot so the boxes are not compressed
+- **Excluded (sparse method):** `Assessed through wood volume` and `Destructive harvesting with proportional extrapolation` (`r n_sparse_excl` studies with numeric absolute error)
+- **Same n everywhere:** both panels here and both panels of the relative-error slide use one shared study set, so the four panels are strictly comparable. That requires a mean AGB, which excludes `r n_no_agb` study(ies) that have a standardizable error but no `AGB_estimate_ton_per_ha_std` (they used to appear only in panel (b), which is why panel (b) previously showed a larger n than panel (a) and than the relative-error slide)
+- **Columns:** `AGB_SE_std`, `AGB_SD_std`, `` `AGB_95% Confidence Interval_std` ``, `AGC_SE_std`, `AGC_SD_std`, `` `AGC_95% Confidence Interval_std` ``, `AGB_estimate_ton_per_ha_std`, `AGC_estimate_ton_per_ha_std`, `` `n areas (restored) evaluated` ``, `method for biomass assessment`
+- **n:** `r nrow(df_err_agb)` studies in both panels (shared set `df_err_common`)
+:::
+
+# Does relative error differ between biomass assessment methods?
+
+```{r}
+#| label: slide-error-relative
+#| fig-width: 13
+#| fig-height: 7
+
+# Relative error = our own standardized error (SE scale, see previous
+# slide) divided by that study's mean AGB. This is FAR more complete than
+# the raw `Relative_Error_Percent` column (only 7 usable studies, almost
+# every one on a different metric) because it reuses every study we were
+# able to standardize onto the SE scale, then simply expresses it as a %.
+REL_CAP <- 40  # % — display cap for panel (b) only, mirrors the abs-error slide
+
+# Exactly the same studies as the absolute-error slide (df_err_common), so the
+# n of every panel matches between the two slides.
+df_rel_agb_all <- df_err_common
+df_rel_agb <- df_rel_agb_all %>% filter(rel_se_std <= REL_CAP)
+n_rel_out_a <- nrow(df_rel_agb_all) - nrow(df_rel_agb)
+
+df_rel_box_all <- df_rel_agb_all
+df_rel_box     <- df_rel_box_all %>% filter(rel_se_std <= REL_CAP)
+n_rel_out <- nrow(df_rel_box_all) - nrow(df_rel_box)
+
+pal_rel_plot <- pal_eq_scope[names(pal_eq_scope) %in% levels(df_rel_box_all$eq_scope)]
+
+# n per class actually plotted in panel (b) -- shown on the axis itself so a
+# small sample (e.g. n = 3) is never mistaken for a robust comparison.
+n_rel_box_class <- df_rel_box %>% count(eq_scope, .drop = FALSE)
+lab_rel_box_class <- setNames(sprintf("%s\n(n = %d)", str_wrap(n_rel_box_class$eq_scope, 14), n_rel_box_class$n),
+                               as.character(n_rel_box_class$eq_scope))
+
+trend_classes_rel <- df_rel_agb %>% count(eq_scope) %>% filter(n >= TREND_MIN_N) %>% pull(eq_scope)
+df_trend_rel <- df_rel_agb %>% filter(eq_scope %in% trend_classes_rel)
+
+p_ra <- ggplot(df_rel_agb, aes(x = agb_for_err, y = rel_se_std, color = eq_scope)) +
+  geom_point(size = 2.8, alpha = 0.8, stroke = 0.3) +
+  geom_smooth(data = df_trend_rel, method = "lm", formula = y ~ x, se = FALSE,
+              linetype = "dashed", linewidth = 0.8) +
+  scale_color_manual(values = pal_rel_plot, name = "Biomass assessment method",
+                     labels = function(x) str_wrap(x, 30), drop = TRUE) +
+  scale_x_continuous(labels = label_comma()) +
+  scale_y_continuous(labels = function(x) paste0(x, "%")) +
+  labs(tag = "(a)",
+       x = expression("Mean biomass (Mg ha"^{-1}*"): AGB, or AGC "%/%" 0.47"),
+       y = "Standardized relative error (SE / biomass, %)") +
+  theme(legend.position = "bottom", legend.direction = "vertical",
+        legend.text = element_text(size = rel(0.6), lineheight = 1.0),
+        legend.key.height = unit(1.5, "lines"))
+
+p_rb <- ggplot(df_rel_box, aes(x = eq_scope, y = rel_se_std, fill = eq_scope)) +
+  geom_boxplot(width = 0.55, outlier.alpha = 0.6, show.legend = FALSE) +
+  scale_fill_manual(values = pal_rel_plot, drop = TRUE) +
+  scale_y_continuous(labels = function(x) paste0(x, "%")) +
+  scale_x_discrete(labels = lab_rel_box_class, drop = TRUE) +
+  labs(tag = "(b)", x = NULL,
+       y = "Standardized relative error (SE / biomass, %)",
+       caption = str_wrap(sprintf(
+         "Hidden above the %d%% display cap: %d in (a), %d in (b). Same studies as the absolute-error slide.",
+         REL_CAP, n_rel_out_a, n_rel_out), 60)) +
+  theme(axis.text.x = element_text(size = rel(0.6), lineheight = 1.0),
+        plot.caption = element_text(size = rel(0.7), color = "grey35", hjust = 0))
+
+p_ra + p_rb + plot_layout(widths = c(1.15, 1)) +
+  plot_annotation(
+    title = "Does relative error differ between biomass assessment methods? (standardized SE / biomass)",
+    caption = sprintf(
+      "n = %d studies in both panels (same set as the absolute-error slide)",
+      nrow(df_rel_agb)
+    )) &
+  theme(plot.title = element_text(face = "bold", size = 10, hjust = 0.5),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **How this is computed:** standardized error (previous slide, SE scale) ÷ mean biomass × 100 -- **not** the raw `Relative_Error_Percent` column, which is reported by only 7 studies (almost each on a different `Error_Metric`) and too sparse to compare
+- **Robust to the carbon fraction:** for studies entering via AGC, both the error and the estimate are divided by 0.47, so the factor cancels and the relative error equals `AGC error / AGC`. Changing 0.47 to 0.50 would not move a single point in this figure
+- **(a)** standardized relative error vs mean AGB, coloured by `method for biomass assessment`; a dashed OLS trend line is drawn **only** for classes with n ≥ `r TREND_MIN_N`; `r n_rel_out_a` observation(s) above `r REL_CAP`% hidden **only** from the plot for readability
+- **(b)** distribution of standardized relative error per method class; `r n_rel_out` observation(s) above `r REL_CAP`% are hidden **only** from the plot so the boxes are not compressed
+- **Columns (derived):** `err_se_std` (see previous slide) ÷ `agb_for_err`, coloured by `method for biomass assessment`; same exclusions as the absolute-error slide
+- **n:** `r nrow(df_rel_agb)` studies in both panels -- the very same set used by the absolute-error slide (`df_err_common`), so absolute and relative views are strictly comparable
+- **Caution — small n per class:** each class in panel (b) has its n printed on the axis; classes with n ≤ 3-5 can show a median that flips relative to a neighbouring class just from 1-2 extreme points -- treat any ordering between classes with very different/small n as illustrative, not a robust statistical difference
+:::
+
+# Does relative error depend on where the equation came from?
+
+```{r}
+#| label: slide-error-relative-provenance
+#| fig-width: 13
+#| fig-height: 7
+
+# Same standardized relative error and same studies as the previous slide
+# (SE scale / mean AGB), now split by the two equation-provenance columns:
+#   (a) `equations developed from restored, conserved or secondary forests areas`
+#   (b) `same region of the experiment`
+# Both are single-value categorical columns in the CSV (no ";" lists), so one
+# study contributes exactly one point to each panel. n is small per class, so
+# the individual studies are drawn on top of the boxes and the n of every class
+# is printed on the axis.
+# Same shared study set as the two previous error slides (df_err_common), so
+# every error slide in the deck reports the same n.
+df_prov <- df_err_common
+
+# Reused by the absolute-error version of this slide: `yvar` chooses which
+# standardized error goes on the Y axis, `ylab`/`ysc` its label and scale.
+box_by_class <- function(df, var, pal, tag, xlab, yvar, ylab, ysc) {
+  d <- df %>% filter(!is.na({{ var }})) %>% mutate(cls = droplevels({{ var }}))
+  n_cls <- d %>% count(cls, .drop = FALSE)
+  labs_cls <- setNames(sprintf("%s\n(n = %d)", str_wrap(n_cls$cls, 12), n_cls$n),
+                       as.character(n_cls$cls))
+  ggplot(d, aes(x = cls, y = {{ yvar }}, fill = cls)) +
+    geom_boxplot(width = 0.55, outlier.shape = NA, alpha = 0.85,
+                 show.legend = FALSE) +
+    geom_jitter(width = 0.12, height = 0, size = 1.9, alpha = 0.75,
+                color = "grey20", show.legend = FALSE) +
+    scale_fill_manual(values = pal[names(pal) %in% levels(d$cls)], drop = TRUE) +
+    ysc +
+    scale_x_discrete(labels = labs_cls, drop = TRUE) +
+    labs(tag = tag, x = xlab, y = ylab) +
+    theme(legend.position = "none",
+          axis.text.x = element_text(size = rel(0.62), lineheight = 1.0),
+          axis.title.x = element_text(size = rel(0.78), color = "grey35"))
+}
+
+PROV_XLAB_A <- "Vegetation the equation was developed in"
+PROV_XLAB_B <- "Spatial match between equation and study site"
+sc_pct <- scale_y_continuous(labels = function(x) paste0(x, "%"))
+
+p_prov_a <- box_by_class(df_prov, eq_source_area, pal_eq_source, "(a)", PROV_XLAB_A,
+                         rel_se_std, "Standardized relative error (SE / biomass, %)", sc_pct)
+p_prov_b <- box_by_class(df_prov, eq_region_match, pal_eq_region, "(b)", PROV_XLAB_B,
+                         rel_se_std, "Standardized relative error (SE / biomass, %)", sc_pct)
+
+n_prov_a <- sum(!is.na(df_prov$eq_source_area))
+n_prov_b <- sum(!is.na(df_prov$eq_region_match))
+
+p_prov_a + p_prov_b +
+  plot_annotation(
+    title = "Does relative error depend on where the allometric equation came from?",
+    caption = sprintf("(a) n = %d studies  |  (b) n = %d studies  (of %d with a standardized relative error)",
+                      n_prov_a, n_prov_b, nrow(df_prov))) &
+  theme(plot.title = element_text(face = "bold", size = 10.5, hjust = 0.5),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **Question:** is the reported uncertainty related to the *provenance* of the allometric equation -- the vegetation it was built in, and how close that vegetation is to the study site?
+- **Y axis (both panels):** the same standardized relative error as the previous slide (`err_se_std` ÷ `agb_num` × 100), so SE / SD / 95% CI studies are on one common scale
+- **(a) Column:** `` `equations developed from restored, conserved or secondary forests areas` `` -- remapped classes, ordered Restoration plantings → Naturally regenerating forests → Old Growth Forests → Multiple origins
+- **(b) Column:** `` `same region of the experiment` `` -- original CSV classes, ordered from closest to farthest: same area → same biome → same country → same continent → global
+- **Points:** every study is drawn on top of its box (jittered horizontally only), because n per class is small; box outliers are not drawn twice
+- **Caution:** several classes have n ≤ 3 (see the n printed under each label); differences between such classes are illustrative, not statistically robust
+- **n:** (a) `r n_prov_a` studies · (b) `r n_prov_b` studies, of `r nrow(df_prov)` with a standardized relative error
+:::
+
+# Does absolute error depend on where the equation came from?
+
+```{r}
+#| label: slide-error-absolute-provenance
+#| fig-width: 13
+#| fig-height: 7
+
+# Absolute-error twin of the previous slide: same studies, same provenance
+# columns, same layout -- only the Y axis changes, from relative error to the
+# standardized error on the SE scale (Mg/ha).
+sc_abs <- scale_y_continuous(labels = label_comma())
+ABS_YLAB <- expression("Standardized error, SE-scale (Mg ha"^{-1}*")")
+
+p_prov_abs_a <- box_by_class(df_prov, eq_source_area, pal_eq_source, "(a)", PROV_XLAB_A,
+                             err_se_std, ABS_YLAB, sc_abs)
+p_prov_abs_b <- box_by_class(df_prov, eq_region_match, pal_eq_region, "(b)", PROV_XLAB_B,
+                             err_se_std, ABS_YLAB, sc_abs)
+
+p_prov_abs_a + p_prov_abs_b +
+  plot_annotation(
+    title = "Does absolute error depend on where the allometric equation came from?",
+    caption = sprintf("(a) n = %d studies  |  (b) n = %d studies  (of %d with a standardized error)",
+                      n_prov_a, n_prov_b, nrow(df_prov))) &
+  theme(plot.title = element_text(face = "bold", size = 10.5, hjust = 0.5),
+        plot.caption = element_text(face = "bold", size = 9, color = ACCENT,
+                                     hjust = 1, margin = margin(t = 6)))
+```
+
+::: {.notes}
+- **Same as the previous slide, absolute scale:** identical studies (`df_err_common`), identical provenance columns and class order; the Y axis is the standardized error on the SE scale (Mg ha⁻¹) instead of the relative error
+- **Read the two together:** the absolute error is expected to grow with the amount of biomass present, so a class dominated by high-biomass sites will look worse here even if its *relative* precision is the same -- the relative version is the fairer comparison between classes, this one gives the magnitude in Mg ha⁻¹
+- **(a) Column:** `` `equations developed from restored, conserved or secondary forests areas` `` · **(b) Column:** `` `same region of the experiment` ``
+- **Points:** every study drawn on top of its box (jittered horizontally only); box outliers not drawn twice
+- **Caution:** several classes have n ≤ 3 (n printed under each label); differences between such classes are illustrative, not statistically robust
+- **n:** (a) `r n_prov_a` studies · (b) `r n_prov_b` studies, of `r nrow(df_prov)` with a standardized error
+:::
+
+# Data checks
+
+All verification tables for the preceding figures are grouped below.
+
+
+# Overview — data check
+
+```{r}
+#| label: verify-1
+#| fig-width: 12.5
+#| fig-height: 6.5
+
+geo_ok <- !is.na(dados$lat) & !is.na(dados$lon)
+t_method <- ftab(dados$method, "Restoration method")
+t_coord  <- ftab(ifelse(geo_ok, "geolocated", "no coordinates"), "coordinates_dd_std")
+t_biome  <- ftab(dados$biome_short, "Biome (short)")
+t_year   <- ftab(as.character(dados$pub_year), "pub_year_std")
+
+gridExtra::grid.arrange(
+  tgrob(t_method, "method (restoration)"),
+  tgrob(t_coord,  "coordinates_dd_std"),
+  tgrob(t_biome,  "biome (short label)"),
+  tgrob(t_year,   "pub_year_std", nsplit = 2),
+  nrow = 1, widths = c(1.1, 1.1, 1.5, 1.3))
+```
+
+# Sankey — data check
+
+```{r}
+#| label: verify-2
+#| fig-width: 13
+#| fig-height: 7
+t_A <- ftab_map(dados[["method for biomass assessment"]], std_biomass_method,
+                "method for biomass assessment", "A (node)")
+t_B <- ftab_map(dados[["equations developed from restored, conserved or secondary forests areas"]],
+                clean_origin, "equations developed ... areas", "B (node)")
+eqs <- split_parts_unique(dados$allometric_equation_reference_std,
+                          drop = c("Not reported", "Destructive method", "NA"))
+t_C <- ftab(eqs, "allometric_equation_reference_std")
+
+# Ordena alfabeticamente, mantendo TOTAL no fim
+body  <- t_C[t_C[[1]] != "TOTAL", , drop = FALSE]
+total <- t_C[t_C[[1]] == "TOTAL", , drop = FALSE]
+body  <- body[order(str_to_lower(body[[1]])), , drop = FALSE]
+t_C   <- bind_rows(body, total)
+
+gridExtra::grid.arrange(
+  gridExtra::arrangeGrob(
+    tgrob(t_A, "A - method for biomass assessment", fs = 7),
+    tgrob(t_B, "B - equations developed from ... areas", fs = 7), nrow = 1),
+  tgrob(t_C, "C - allometric_equation_reference_std (mentions, ;-split)", nsplit = 5, fs = 6.5),
+  ncol = 1, heights = c(1, 1.6))
+```
+
+# Venn — data check
+
+```{r}
+#| label: verify-3
+#| fig-width: 13
+#| fig-height: 7
+
+t_h  <- ftab_map(dados[["height inclusion"]], yn, "height inclusion", "Venn")
+t_d  <- ftab_map(dados[["DBH inclusion"]], yn, "DBH inclusion", "Venn")
+t_wd <- ftab_map(dados[["wood density inclusion"]], yn, "wood density inclusion", "Venn")
+
+t_cls <- crit_cls_bar %>%
+  transmute(class = as.character(cls), n = as.character(n)) %>%
+  bind_rows(tibble(class = "TOTAL", n = as.character(sum(crit_cls_bar$n))))
+
+gridExtra::grid.arrange(
+  tgrob(t_h,  "height inclusion (Venn)"),
+  tgrob(t_d,  "DBH inclusion (Venn)"),
+  tgrob(t_wd, "wood density inclusion (Venn)"),
+  tgrob(t_cls, "criteria_classes -> (b)"),
+  nrow = 2)
+```
+
+# Wood Density — data check
+
+```{r}
+#| label: verify-4
+#| fig-width: 11.5
+#| fig-height: 5.6
+
+t_wdi <- ftab_map(dados[["wood density inclusion"]], wd_clean,
+                  "wood density inclusion", "(a) class")
+t_wdo <- dados %>% filter(yn(`wood density inclusion`) == "Y") %>%
+  pull(WD_origin_class) %>% ftab("WD_origin_class")
+
+gridExtra::grid.arrange(
+  tgrob(t_wdi, "wood density inclusion -> (a)"),
+  tgrob(t_wdo, "WD_origin_class (WD=yes) -> (b)"),
+  nrow = 1, widths = c(1.35, 1))
+```
+
+# Carbon conversion — data check
+
+```{r}
+#| label: verify-5
+#| fig-width: 13
+#| fig-height: 6.3
+
+rep_lab <- function(ok) ifelse(ok, "reported (numeric)", "not reported")
+t_agb <- ftab(rep_lab(agb_ok), "AGB_estimate_..._std")
+t_agc <- ftab(rep_lab(agc_ok), "AGC_estimate_..._std")
+t_x   <- ftab(case_when(agb_ok & agc_ok ~ "AGB + AGC",
+                        agb_ok & !agc_ok ~ "AGB only",
+                        !agb_ok & agc_ok ~ "AGC only",
+                        TRUE ~ "Neither"), "AGB x AGC")
+t_ccf <- ccf_sum %>%
+  transmute(
+    class = cls_lab,
+    n = as.character(n),
+    `value range` = if_else(is_num,
+                            sprintf("%.2f – %.2f", min_val, max_val),
+                            "—")
+  ) %>%
+  bind_rows(tibble(class = "TOTAL", n = as.character(sum(ccf_sum$n)), `value range` = "—"))
+
+gridExtra::grid.arrange(
+  tgrob(t_agb, "AGB reporting (a)"),
+  tgrob(t_agc, "AGC reporting (a)"),
+  tgrob(t_x,   "AGB x AGC (a)"),
+  tgrob(t_ccf, "CCF _std classes (b)", fs = 6.5),
+  nrow = 1, widths = c(1, 1, 1, 1.6))
+```
+
+# Below-ground & reporting level — data check
+
+```{r}
+#| label: verify-6
+#| fig-width: 11.5
+#| fig-height: 5.6
+
+t_bgb_regard <- ftab(dados$other_compartments_analyzed_regard_to_carbon_std,
+                     "other_compartments_analyzed_regard_to_carbon_std")
+t_bgb_desc   <- dados %>%
+  filter(str_to_lower(str_trim(other_compartments_analyzed_regard_to_carbon_std)) == "yes") %>%
+  pull(other_compartments_analyzed_description_std) %>%
+  ftab("other_compartments_analyzed_description_std (yes only)")
+t_sp <- ftab(dados[["data by species are reported"]], "data by species are reported")
+
+gridExtra::grid.arrange(
+  tgrob(t_bgb_regard, "regard_to_carbon_std -> Below-ground breakdown"),
+  tgrob(t_bgb_desc,   "description_std (yes only) -> Below-ground breakdown"),
+  tgrob(t_sp,         "data by species are reported -> AGB reporting level"),
+  nrow = 1, widths = c(1, 1, 1.2))
+```
+
+# Estimation error — data check
+
+```{r}
+#| label: verify-7
+#| fig-width: 13
+#| fig-height: 6.5
+
+t_err_rep    <- ftab(dados$Reported_AGB_AGC_Error, "Reported_AGB_AGC_Error")
+t_err_type   <- ftab(dados$Error_Type,   "Error_Type")
+t_err_metric <- ftab(dados$Error_Metric, "Error_Metric")
+t_err_abs    <- ftab(ifelse(is_blank(dados$Absolute_Error_Mg_ha), "(blank)", "reported"),
+                     "Absolute_Error_Mg_ha (reported vs blank)")
+t_err_rel    <- ftab(ifelse(is_blank(dados$Relative_Error_Percent), "(blank)", "reported"),
+                     "Relative_Error_Percent (reported vs blank)")
+
+gridExtra::grid.arrange(
+  tgrob(t_err_rep,    "Reported_AGB_AGC_Error"),
+  tgrob(t_err_type,   "Error_Type"),
+  tgrob(t_err_metric, "Error_Metric"),
+  tgrob(t_err_abs,    "Absolute_Error_Mg_ha"),
+  tgrob(t_err_rel,    "Relative_Error_Percent"),
+  nrow = 2, widths = c(1, 1, 1))
+```
+
+::: {.notes}
+- **Columns:** `Reported_AGB_AGC_Error`, `Error_Type`, `Error_Metric`, `Absolute_Error_Mg_ha`, `Relative_Error_Percent`
+- **Rule:** raw frequency tables for each column as extracted (no re-classification); `Absolute_Error_Mg_ha` and `Relative_Error_Percent` are free-text/numeric fields collapsed here to "reported vs (blank)" since most values are `;`-separated per-observation vectors
+- **n studies:** `r n_studies`
+:::
+
+# Climate envelope — data check
+
+```{r}
+#| label: verify-8-climate
+#| fig-width: 12.5
+#| fig-height: 6.2
+
+t_clim_temp  <- ftab(ifelse(is.na(dados$temp_c), "(missing)", "numeric"), "mean_temperature_celcius_std")
+t_clim_prec  <- ftab(ifelse(is.na(dados$precip_mm), "(missing)", "numeric"), "precipitation_year_mm_std")
+t_clim_biome <- ftab(dados$biome_short, "biome (short)")
+t_clim_pair  <- ftab(
+  ifelse(!is.na(dados$temp_c) & !is.na(dados$precip_mm) & !is.na(dados$biome_short),
+         "plotted", "excluded"),
+  "Climate envelope set"
+)
+
+gridExtra::grid.arrange(
+  tgrob(t_clim_temp,  "temperature parsed"),
+  tgrob(t_clim_prec,  "precipitation parsed"),
+  tgrob(t_clim_biome, "biome (short label)"),
+  tgrob(t_clim_pair,  "plotted vs excluded"),
+  nrow = 1)
+```
+
+# Restoration age by biomass method — data check
+
+```{r}
+#| label: verify-9-age-biomass
+#| fig-width: 13
+#| fig-height: 6.5
+
+t_bm_raw <- ftab(dados[["method for biomass assessment"]], "method for biomass assessment (raw)")
+t_bm_std <- ftab(dados$biomass_method, "biomass_method (mapped)")
+t_age_ok <- ftab(ifelse(is.na(dados$age_num), "(missing age)", "has age"), "restoration_age_years_std")
+
+gridExtra::grid.arrange(
+  tgrob(t_bm_raw, "raw method for biomass assessment", fs = 6.5),
+  tgrob(t_bm_std, "mapped biomass_method", fs = 6.5),
+  tgrob(t_age_ok, "age available (study-level)"),
+  nrow = 1, widths = c(1.6, 1.6, 1))
+```
+
+# Previous land use — data check
+
+```{r}
+#| label: verify-10-land-use
+#| fig-width: 12
+#| fig-height: 6.5
+
+t_lu <- ftab(split_parts(dados[[src_col_lu]]), src_col_lu)
+gridExtra::grid.arrange(tgrob(t_lu, paste0(src_col_lu, " (;-split mentions)"),
+                              nsplit = 2, fs = 7), nrow = 1)
+```
+
+# Top equations per biome — data check
+
+```{r}
+#| label: verify-11-eq-biome
+#| fig-width: 13
+#| fig-height: 6.5
+
+t_biome_n <- dados %>%
+  filter(!is.na(biome_short)) %>%
+  count(biome_short, name = "n") %>%
+  arrange(desc(n)) %>%
+  transmute(Value = biome_short, n = as.character(n))
+t_biome_n <- bind_rows(t_biome_n, tibble(Value = "TOTAL", n = as.character(sum(as.integer(t_biome_n$n)))))
+t_eq_ment <- ftab(split_parts_unique(dados[[eq_col]],
+                                     drop = c("Not reported", "Destructive method")),
+                  "equation mentions (1 per study)")
+
+gridExtra::grid.arrange(
+  tgrob(t_biome_n, "biome_short counts (facet filter: n >= 3)", fs = 7),
+  tgrob(t_eq_ment, "allometric equation mentions", nsplit = 3, fs = 6),
+  nrow = 1, widths = c(1.2, 2))
+```
+
+# Top equations per age — data check
+
+```{r}
+#| label: verify-12-eq-age
+#| fig-width: 12
+#| fig-height: 5.5
+
+t_age_eq <- mentions_age %>%
+  count(group_var, name = "n") %>%
+  mutate(group_var = factor(group_var, levels = age_labels_eq)) %>%
+  arrange(group_var) %>%
+  transmute(Value = as.character(group_var), n = as.character(n))
+t_age_eq <- bind_rows(t_age_eq,
+  tibble(Value = "TOTAL", n = as.character(sum(as.integer(t_age_eq$n)))))
+
+gridExtra::grid.arrange(
+  tgrob(t_age_eq, "equation mentions by age class"),
+  nrow = 1)
+```
+
+# Restoration method — data check
+
+```{r}
+#| label: verify-13-rest-method
+#| fig-width: 10
+#| fig-height: 5
+
+gridExtra::grid.arrange(
+  tgrob(ftab(dados$method, "method"), "method (restoration)"),
+  nrow = 1)
+```
+
+# AGB trajectory — data check
+
+```{r}
+#| label: verify-14-agb-age
+#| fig-width: 12
+#| fig-height: 5.5
+
+t_agb_pair <- ftab(
+  case_when(
+    is.na(dados_long$agb_obs) | is.na(dados_long$age_obs) ~ "missing AGB or age",
+    dados_long$agb_obs > 500 ~ "AGB > 500 (excluded)",
+    TRUE ~ "plotted (AGB <= 500)"
+  ),
+  "AGB-age observations"
+)
+t_agb_meth <- df_agb_age %>% count(method, name = "n") %>%
+  transmute(Value = as.character(method), n = as.character(n))
+t_agb_meth <- bind_rows(t_agb_meth,
+  tibble(Value = "TOTAL", n = as.character(sum(as.integer(t_agb_meth$n)))))
+
+gridExtra::grid.arrange(
+  tgrob(t_agb_pair, "observation filter"),
+  tgrob(t_agb_meth, "plotted by restoration method"),
+  nrow = 1)
+```
+
+# Total area sampled — data check
+
+```{r}
+#| label: verify-15-area-sampled
+#| fig-width: 10
+#| fig-height: 5
+
+t_samp <- ftab(
+  ifelse(is.na(dados$sampled_m2) | dados$sampled_m2 <= 0, "(missing/zero)", "parsed > 0"),
+  "sampled_m2 (study-level sum)"
+)
+gridExtra::grid.arrange(tgrob(t_samp, "total area sampled/ site (m2)"), nrow = 1)
+```
+
+# Total restored area — data check
+
+```{r}
+#| label: verify-16-area-restored
+#| fig-width: 10
+#| fig-height: 5
+
+t_rest <- ftab(
+  ifelse(is.na(dados$restored_ha) | dados$restored_ha <= 0, "(missing/zero)", "parsed > 0"),
+  "restored_ha"
+)
+gridExtra::grid.arrange(
+  tgrob(t_rest, "total_area_restored_m2_raw -> ha"),
+  nrow = 1)
+```
+
+# Sampling intensity — data check
+
+```{r}
+#| label: verify-17-pct-sampled
+#| fig-width: 11
+#| fig-height: 5.5
+
+t_pct <- df_pct %>%
+  transmute(class = as.character(pct_class), n = as.character(n)) %>%
+  bind_rows(tibble(
+    class = "TOTAL WITH DIVISAO",
+    n = as.character(sum(df_pct$n))
+  ))
+
+ids_div_100 <- dados %>%
+  filter(!is.na(divisao_pct), divisao_pct >= 100) %>%
+  pull(id) %>% sort_ids()
+t_pct_100 <- tibble(
+  Value = if (!length(ids_div_100)) "(none)" else ids_div_100,
+  n = ""
+)
+
+gridExtra::grid.arrange(
+  tgrob(t_pct, "Divisao classes (same as graph)", fs = 7),
+  tgrob(t_pct_100, sprintf("IDs in 100%% class (n=%d)", length(ids_div_100)), fs = 7),
+  nrow = 1
+)
+```
+
+# Sampled vs restored — data check
+
+```{r}
+#| label: verify-18-sampled-vs-restored
+#| fig-width: 13
+#| fig-height: 7.2
+
+# Classes by Divisao (sheet) — same bins as intensity interpretation
+t_div_cls <- ftab(
+  case_when(
+    is.na(dados$divisao_pct)        ~ "(blank)",
+    dados$divisao_pct == 0          ~ "0%",
+    dados$divisao_pct < 1           ~ ">0 – <1%",
+    dados$divisao_pct < 5           ~ "1 – <5%",
+    dados$divisao_pct < 10          ~ "5 – <10%",
+    dados$divisao_pct < 25          ~ "10 – <25%",
+    dados$divisao_pct < 50          ~ "25 – <50%",
+    dados$divisao_pct < 80          ~ "50 – <80%",
+    dados$divisao_pct < 100         ~ "80 – <100%",
+    dados$divisao_pct >= 100        ~ "100%"
+  ),
+  "Divisao class"
+)
+
+# Raw Divisao values for studies with a filled cell (id | Divisao)
+t_div_raw <- dados %>%
+  filter(!is.na(divisao_pct)) %>%
+  arrange(desc(divisao_pct), id) %>%
+  transmute(
+    id,
+    Divisao = sprintf("%.2f%%", divisao_pct),
+    ge80 = ifelse(divisao_pct >= 80, "yes", "no")
+  )
+
+# Compact display: id + % + >=80 flag
+t_div_show <- t_div_raw %>%
+  transmute(Value = paste0(id, "  ", Divisao, "  [", ge80, "]"), n = "")
+
+t_ids_80 <- tibble(
+  Value = if (!length(ids_divisao_ge_80)) "(none)" else ids_divisao_ge_80,
+  n = as.character(rep("", length(ids_divisao_ge_80) + (length(ids_divisao_ge_80) == 0)))
+)
+
+# Cross-check: sheet Divisao vs recomputed pct_sampled (when both exist)
+cmp <- dados %>%
+  filter(!is.na(divisao_pct), !is.na(pct_sampled)) %>%
+  mutate(diff = abs(divisao_pct - pmin(pct_sampled, 1e6)))
+t_cmp <- if (nrow(cmp) == 0) {
+  ftab("(no overlap)", "Divisao vs pct_sampled")
+} else {
+  ftab(
+    ifelse(cmp$diff <= 0.5, "match (|d|<=0.5 pp)", "differ (>0.5 pp)"),
+    "Divisao vs pct_sampled"
+  )
+}
+
+gridExtra::grid.arrange(
+  tgrob(t_div_cls, "Divisao by class (sheet)", fs = 7),
+  tgrob(t_ids_80, sprintf("IDs Divisao >= 80%% (n=%d)", length(ids_divisao_ge_80)), fs = 7),
+  tgrob(t_cmp, "sheet vs recomputed", fs = 7),
+  tgrob(t_div_show, "id | Divisao | >=80?", nsplit = 2, fs = 6),
+  layout_matrix = rbind(c(1, 2, 3), c(4, 4, 4))
+)
+```
+
+::: {.notes}
+- **Divisao:** sampling intensity % from the sheet (`sampled / restored`); blank = no Divisao filled
+- **>= 80%:** `r length(ids_divisao_ge_80)` IDs — `r paste(ids_divisao_ge_80, collapse = ", ")`
+- **Grey band:** 95% confidence interval of the OLS trend (`geom_smooth` `se = TRUE`); dashed line = fitted trend
+:::
+
+# Area vs Divisao — data check
+
+```{r}
+#| label: verify-19-area-divisao
+#| fig-width: 11
+#| fig-height: 5.5
+
+t_ad <- ftab(
+  case_when(
+    is.na(dados$restored_m2) | dados$restored_m2 <= 0 ~ "no restored area",
+    is.na(dados$divisao_pct)                          ~ "has area, Divisao blank",
+    TRUE                                              ~ "plotted"
+  ),
+  "area x Divisao"
+)
+gridExtra::grid.arrange(tgrob(t_ad, "Restored area vs Divisao coverage"), nrow = 1)
+```
+
+# Chave error types — data check
+
+```{r}
+#| label: verify-20-error-chave
+#| fig-width: 12.5
+#| fig-height: 6.2
+
+gridExtra::grid.arrange(
+  tgrob(ftab(dados$Reported_AGB_AGC_Error, "Reported_AGB_AGC_Error"),
+        "Reported_AGB_AGC_Error"),
+  tgrob(ftab(as.character(dados$error_chave), "error_chave"),
+        "Chave-mapped class"),
+  tgrob(ftab(dados$Error_Type, "Error_Type"),
+        "raw Error_Type", fs = 6.5),
+  nrow = 1, widths = c(1.1, 1.3, 1.6))
+```
+
+# Error type by method — data check
+
+```{r}
+#| label: verify-21-error-scope
+#| fig-width: 12.5
+#| fig-height: 6.2
+
+gridExtra::grid.arrange(
+  tgrob(ftab(dados[["method for biomass assessment"]], "raw class"),
+        "raw CSV class", fs = 6.5),
+  tgrob(ftab(as.character(dados$eq_scope), "eq_scope"),
+        "eq_scope (all studies)"),
+  tgrob(ftab(as.character(df_scope_err$eq_scope), "eq_scope"),
+        "eq_scope (error reporters)"),
+  nrow = 1, widths = c(1.9, 1.1, 1.1))
+```
+
+# Error by method — data check
+
+```{r}
+#| label: verify-22-local-generic
+#| fig-width: 12.5
+#| fig-height: 6.2
+
+t_abs <- ftab(
+  case_when(
+    !dados$reports_error       ~ "does not report error",
+    is.na(dados$err_se_std)    ~ "reports error, no value on the SE scale",
+    dados$err_implausible      ~ "excluded: error > 50% of the mean",
+    is.na(dados$agb_for_err)   ~ "standardized, but no mean biomass",
+    TRUE                       ~ "usable (standardized error + biomass)"
+  ),
+  "Standardized error"
+)
+t_cross <- dados %>%
+  filter(reports_error, !is.na(eq_scope)) %>%
+  count(eq_scope, error_chave, name = "n") %>%
+  filter(n > 0) %>%
+  transmute(Value = paste(eq_scope, "|", error_chave), n = as.character(n))
+t_cross <- bind_rows(t_cross,
+  tibble(Value = "TOTAL", n = as.character(sum(as.integer(t_cross$n)))))
+
+gridExtra::grid.arrange(
+  tgrob(t_abs, "absolute error usability"),
+  tgrob(t_cross, "reporters: method x Chave", fs = 6.5),
+  nrow = 1, widths = c(1.2, 1.8))
+```
+
+# Error metric mixing — data check
+
+```{r}
+#| label: verify-23-error-metric-mix
+#| fig-width: 13
+#| fig-height: 6.5
+
+# Shows explicitly WHAT the SE-scale standardization did: which column each
+# value came from, how the mean biomass was obtained, and -- study by study --
+# the n used to turn an SD into an SE, so every point can be traced to the CSV.
+t_src <- ftab(ifelse(dados$reports_error,
+                     coalesce(dados$err_se_src, "no standardized error column filled"),
+                     "does not report error"),
+              "Error put on the SE scale from")
+
+t_agbsrc <- dados %>%
+  filter(reports_error) %>%
+  count(src = coalesce(agb_for_err_src, "no AGB nor AGC estimate"), name = "n") %>%
+  arrange(desc(n)) %>%
+  transmute(Value = src, n = as.character(n))
+t_agbsrc <- bind_rows(t_agbsrc,
+  tibble(Value = "TOTAL", n = as.character(sum(as.integer(t_agbsrc$n)))))
+
+t_sd_n <- dados %>%
+  filter(reports_error, str_detect(coalesce(err_se_src, ""), "^SD")) %>%
+  transmute(Value = sprintf("%s | SD %.2f | n areas = %s | area/plot = %s",
+                            id, err_raw,
+                            format(n_areas_eval, trim = TRUE),
+                            format(round(sampled_first / plot_size_first, 1), trim = TRUE)),
+            n = ifelse(is.na(err_se_std), "no usable n",
+                       sprintf("n = %d -> SE %.2f", round(n_eff_error), err_se_std)))
+
+# Studies excluded as inconsistent: the exact cells to re-verify in the sheet.
+t_flag <- dados %>%
+  filter(err_implausible) %>%
+  transmute(Value = sprintf("%s | %s | error %.2f | biomass %.2f",
+                            id, err_se_src, err_se_std, agb_for_err),
+            n = sprintf("%.0f%%", rel_se_std))
+if (nrow(t_flag) == 0) t_flag <- tibble(Value = "(none)", n = "")
+
+gridExtra::grid.arrange(
+  tgrob(t_src, "Error source column", fs = 6.5),
+  tgrob(t_agbsrc, "Mean biomass source", fs = 6.5),
+  tgrob(t_flag, "Excluded (error > 50%)", fs = 6),
+  nrow = 1, widths = c(1.1, 1, 1.4))
+```
+
+# SD to SE conversion per study — data check
+
+```{r}
+#| label: verify-23b-sd-to-se
+#| fig-width: 13
+#| fig-height: 6.5
+
+# n areas = `n areas (restored) evaluated` (the n actually used);
+# area/plot = `total area sampled/ site (m2)` / `plot size (m2)` (cross-check).
+gridExtra::grid.arrange(
+  tgrob(t_sd_n, "SD -> SE: n used per study (n areas vs area/plot cross-check)",
+        nsplit = 2, fs = 6),
+  nrow = 1)
+```
+
+# Equation provenance vs relative error — data check
+
+```{r}
+#| label: verify-24-error-provenance
+#| fig-width: 13
+#| fig-height: 6.5
+
+# Raw class counts of the two provenance columns (all included studies) next
+# to the per-class n and median relative error actually plotted.
+t_prov_raw <- bind_rows(
+  ftab(as.character(dados$eq_source_area), "Class") %>%
+    filter(Class != "TOTAL") %>% mutate(Column = "equations developed from ... areas"),
+  ftab(as.character(dados$eq_region_match), "Class") %>%
+    filter(Class != "TOTAL") %>% mutate(Column = "same region of the experiment")
+) %>% transmute(Value = paste(Column, "|", Class), n)
+
+prov_summary <- function(var, col_lab) {
+  df_prov %>% filter(!is.na({{ var }})) %>%
+    group_by(cls = {{ var }}, .drop = TRUE) %>%
+    summarise(n = n(), med = median(rel_se_std), .groups = "drop") %>%
+    transmute(Value = sprintf("%s | %s", col_lab, cls),
+              n = sprintf("%d (median %.1f%%)", n, med))
+}
+t_prov_plot <- bind_rows(
+  prov_summary(eq_source_area, "source area"),
+  prov_summary(eq_region_match, "region match")
+)
+t_prov_plot <- bind_rows(t_prov_plot,
+  tibble(Value = "TOTAL studies with standardized relative error",
+         n = as.character(nrow(df_prov))))
+
+gridExtra::grid.arrange(
+  tgrob(t_prov_raw, "Provenance classes in the CSV (all included studies)", fs = 6.5),
+  tgrob(t_prov_plot, "Plotted: n and median relative error per class", fs = 6.5),
+  nrow = 1, widths = c(1.4, 1.6))
+```

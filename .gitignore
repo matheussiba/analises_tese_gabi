@@ -6,3 +6,10 @@
 # SQLite/GeoPackage write-ahead files
 *-shm
 *-wal
+
+# Local datasets (PDFs, spreadsheets, rasters) stay on disk only
+data/
+
+# Windows folder metadata
+desktop.ini
+Thumbs.db

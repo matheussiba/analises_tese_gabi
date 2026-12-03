@@ -1,0 +1,154 @@
+---
+title: "ETL — Padronização de exclusion_justification"
+subtitle: "Critérios de exclusão (ref-criterios.csv) para status_final = no"
+author: "Matheus / Gabi"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+# Objetivo
+
+Padronizar `exclusion_justification` para artigos com `status_final == "no"`, usando os códigos definidos em `data/references/ref-criterios.csv` (critérios de exclusão i–vii).
+
+- **Entrada:** `data/extraction-rs-gabi.csv` (fonte fixa)
+- **Saída:** `data/output/extraction-rs-gabi-clean.xlsx` (uso no Excel) e `data/output/extraction-rs-gabi-clean.csv` (pipeline R)
+- **Coluna original:** preservada
+- **Coluna nova:** `exclusion_justification_std` (códigos canônicos, separados por `;`)
+
+Referência de códigos: `data/references/ref-exclusion-codes.csv`
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+pkgs <- c("readr", "dplyr", "stringr", "writexl", "knitr")
+for (p in pkgs) {
+  if (!requireNamespace(p, quietly = TRUE)) install.packages(p)
+}
+library(readr)
+library(dplyr)
+library(stringr)
+library(writexl)
+library(knitr)
+
+PATH_RAW <- "../data/extraction-rs-gabi.csv"
+PATH_OUT_CSV <- "../data/output/extraction-rs-gabi-clean.csv"
+PATH_OUT_XLSX <- "../data/output/extraction-rs-gabi-clean.xlsx"
+PATH_UNMAPPED <- "../data/output/etl-exclusion-unmapped.csv"
+PATH_REF_CRITERIOS <- "../data/references/ref-criterios.csv"
+PATH_REF_CODES <- "../data/references/ref-exclusion-codes.csv"
+PATH_OVERRIDES <- "../data/references/manual-exclusion-overrides.csv"
+
+source("../R/map_exclusion_justification.R")
+```
+
+```{r}
+#| label: import
+
+dados <- read_csv(
+  PATH_RAW,
+  skip = 2,
+  locale = locale(encoding = "UTF-8"),
+  show_col_types = FALSE,
+  col_types = cols(.default = col_character())
+)
+
+stopifnot("status_final" %in% names(dados))
+stopifnot("exclusion_justification" %in% names(dados))
+
+cat("Linhas:", nrow(dados), "| Colunas:", ncol(dados), "\n")
+cat("status_final:\n")
+print(table(dados$status_final, useNA = "ifany"))
+```
+
+```{r}
+#| label: map-exclusion
+
+dados$exclusion_justification_std <- ifelse(
+  tolower(trimws(dados$status_final)) == "no",
+  map_exclusion_justification(dados$exclusion_justification),
+  NA_character_
+)
+
+# Overrides manuais (data/references/manual-exclusion-overrides.csv)
+if (file.exists(PATH_OVERRIDES)) {
+  overrides <- read_csv(PATH_OVERRIDES, show_col_types = FALSE)
+  for (i in seq_len(nrow(overrides))) {
+    id_target <- as.character(overrides$id[i])
+    idx <- as.character(dados$id) == id_target
+    dados$exclusion_justification_std[idx] <- overrides$exclusion_justification_std[i]
+    cat("  override id", id_target, "→", overrides$exclusion_justification_std[i],
+        "(", sum(idx), "linha(s))\n")
+  }
+  cat("Overrides manuais aplicados:", nrow(overrides), "\n")
+}
+
+df_no <- dados %>% filter(tolower(trimws(status_final)) == "no")
+
+cat("\nArtigos com status_final = no:", nrow(df_no), "\n")
+cat("\nDistribuição exclusion_justification_std (top 20):\n")
+print(sort(table(df_no$exclusion_justification_std), decreasing = TRUE)[1:20])
+
+n_revisar <- sum(df_no$exclusion_justification_std == "REVISAR", na.rm = TRUE)
+cat("\nREVISAR (revisão manual):", n_revisar, "\n")
+```
+
+```{r}
+#| label: audit-revisar
+
+if (n_revisar > 0) {
+  revisar <- df_no %>%
+    filter(exclusion_justification_std == "REVISAR") %>%
+    select(id, exclusion_justification, exclusion_justification_std)
+
+  kable(revisar, caption = "Linhas que precisam revisão manual do código de exclusão")
+
+  write_csv(revisar, PATH_UNMAPPED)
+  cat("Salvo:", PATH_UNMAPPED, "\n")
+}
+```
+
+```{r}
+#| label: mapping-table
+
+map_table <- df_no %>%
+  mutate(
+    orig = exclusion_justification,
+    std = exclusion_justification_std
+  ) %>%
+  distinct(orig, std) %>%
+  arrange(std, orig)
+
+kable(head(map_table, 40), caption = "Amostra: texto original → código padronizado (primeiras 40 combinações)")
+```
+
+```{r}
+#| label: export
+
+# CSV completo (todas as colunas) — para pipeline / R
+write_csv(dados, PATH_OUT_CSV, na = "")
+
+# XLSX enxuto: id, Article Title + colunas a partir de status_phase_1
+idx_phase1 <- match("status_phase_1", names(dados))
+stopifnot(!is.na(idx_phase1))
+
+cols_xlsx <- c("id", "Article Title", names(dados)[idx_phase1:ncol(dados)])
+dados_xlsx <- dados %>% select(all_of(cols_xlsx))
+
+sheets_xlsx <- list(
+  extraction = dados_xlsx,
+  exclusion_mapping = map_table
+)
+
+if (file.exists(PATH_REF_CODES)) {
+  sheets_xlsx$ref_codes <- read_csv(PATH_REF_CODES, show_col_types = FALSE)
+}
+
+write_xlsx(sheets_xlsx, PATH_OUT_XLSX)
+
+cat("Exportado:\n  CSV (completo):", normalizePath(PATH_OUT_CSV, mustWork = FALSE), "\n")
+cat("  XLSX (", ncol(dados_xlsx), " colunas):", normalizePath(PATH_OUT_XLSX, mustWork = FALSE), "\n")
+```

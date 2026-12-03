@@ -1,0 +1,194 @@
+---
+title: "Investigacao dos dados"
+format: html
+editor: visual
+---
+
+# Investigação dos Dados
+
+## Intro
+
+Para iniciar a nossa análise, o primeiro passo é preparar o ambiente do R com as ferramentas necessárias.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+if (!require("readxl")) install.packages("readxl")
+if (!require("readr")) install.packages("readr")
+if (!require("ggplot2")) install.packages("ggplot2")
+if (!require("dplyr")) install.packages("dplyr")
+if (!require("tidyr")) install.packages("tidyr")
+if (!require("stringr")) install.packages("stringr")
+
+library(readxl)
+library(readr)
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(stringr)
+```
+
+## Importação e Limpeza
+
+```{r}
+#| label: importacao
+
+# Lendo a aba específica pulando as 2 primeiras linhas
+# Nota: Certifique-se que o arquivo .xlsx está na mesma pasta do seu arquivo .qmd
+# dados <- read_excel("fase-analises-v1.xlsx", 
+#                    sheet = "fases-6-7-experimentos", 
+#                    skip = 2)
+
+# Para este exemplo, vamos usar o CSV que você já limpou anteriormente
+dados_originais <- read.csv("fases-6-7-experimentos-limpo.csv", sep = ";", stringsAsFactors = FALSE)
+
+# Limpar nomes de colunas (remover aspas e espaços extras que podem vir do CSV)
+colnames(dados_originais) <- gsub('"', '', colnames(dados_originais))
+colnames(dados_originais) <- trimws(colnames(dados_originais))
+
+# Criar o dataframe de trabalho
+dados <- dados_originais
+```
+
+## Tratamento de Variáveis Específicas
+
+Este bloco é essencial. Ele cria as colunas que os gráficos g3 e g4 utilizam. Se este bloco não for executado, os erros de "object not found" aparecerão.
+
+```{r}
+#| label: tratamento-dados-definitivo
+
+# 1. Limpeza profunda dos nomes das colunadata:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAbElEQVR4Xs2RQQrAMAgEfZgf7W9LAguybljJpR3wEse5JOL3ZObDb4x1loDhHbBOFU6i2Ddnw2KNiXcdAXygJlwE8OFVBHDgKrLgSInN4WMe9iXiqIVsTMjH7z/GhNTEibOxQswcYIWYOR/zAjBJfiXh3jZ6AAAAAElFTkSuQmCCs (remove aspas e caracteres estranhos)
+colnames(dados) <- gsub('"', '', colnames(dados))
+colnames(dados) <- trimws(colnames(dados))
+
+# 2. Busca por palavras-chave (mais flexível)
+# Procuramos qualquer coluna que contenha "AGB" e "estimate"
+idx_agb <- which(grepl("AGB", colnames(dados), ignore.case = TRUE) & 
+                 grepl("estimate", colnames(dados), ignore.case = TRUE))[1]
+
+# Procuramos qualquer coluna que contenha "wood" e "density"
+idx_wood <- which(grepl("wood", colnames(dados), ignore.case = TRUE) & 
+                  grepl("density", colnames(dados), ignore.case = TRUE))[1]
+
+# Procuramos a coluna exata "age"
+idx_age <- which(tolower(colnames(dados)) == "age")[1]
+
+# 3. Verificação de segurança: Se não encontrar pelo nome, tenta por posição provável
+if(is.na(idx_agb)) idx_agb <- 56 
+if(is.na(idx_wood)) idx_wood <- 40
+if(is.na(idx_age)) idx_age <- 25
+
+# 4. Criação das variáveis (Usando a posição encontrada)
+# O erro "replacement has 0 rows" NÃO vai acontecer aqui porque garantimos um valor
+dados$AGB_numeric <- as.numeric(gsub(",", ".", as.character(dados[[idx_agb]])))
+dados$age_numeric <- as.numeric(sapply(strsplit(as.character(dados[[idx_age]]), ";"), `[`, 1))
+
+# 5. Criar categoria para Densidade da Madeira
+dados$wood_density_cat <- ifelse(grepl("yes", tolower(as.character(dados[[idx_wood]]))), "Sim", 
+                          ifelse(grepl("no", tolower(as.character(dados[[idx_wood]]))), "Não", "Não Informado"))
+
+# 6. Feedback visual para você confirmar que funcionou
+summary(dados$AGB_numeric)
+table(dados$wood_density_cat)
+
+```
+
+## Criação de Figuras
+
+### Gráfico 1: Distribuição Geográfica
+
+```{r}
+#| label: grafico-1
+
+g1 <- ggplot(dados %>% filter(!is.na(continent) & continent != ""), 
+             aes(x = continent, fill = continent)) +
+  geom_bar() +
+  labs(title = "Distribuição dos Estudos por Continente",
+       x = "Continente",
+       y = "Número de Estudos",
+       fill = "Continente") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+g1
+```
+
+### Gráfico 2: Métodos de Restauração
+
+```{r}
+#| label: grafico-2
+
+g2 <- ggplot(dados %>% filter(!is.na(method) & method != ""), 
+             aes(x = method, fill = method)) +
+  geom_bar() +
+  coord_flip() +
+  labs(title = "Métodos de Restauração Utilizados",
+       x = "Método",
+       y = "Frequência") +
+  theme_light() +
+  guides(fill = "none")
+
+g2
+```
+
+### Gráfico 3: Densidade da Madeira
+
+```{r}
+#| label: grafico-3
+
+# Agora a variável wood_density_cat existe no objeto 'dados'
+g3 <- ggplot(dados %>% filter(wood_density_cat != "Não Informado"), 
+             aes(x = wood_density_cat, fill = wood_density_cat)) +
+  geom_bar() +
+  labs(title = "Inclusão de Densidade da Madeira nas Equações Alométricas",
+       x = "Incluiu Densidade da Madeira?",
+       y = "Número de Estudos") +
+  scale_fill_manual(values = c("Sim" = "#2ca25f", "Não" = "#de2d26")) +
+  theme_minimal()
+
+g3
+```
+
+### Gráfico 4: Biomassa vs Idade
+
+```{r}
+#| label: grafico-4
+
+# Agora as variáveis AGB_numeric e age_numeric existem no objeto 'dados'
+g4 <- ggplot(dados %>% filter(!is.na(AGB_numeric) & !is.na(age_numeric)), 
+             aes(x = age_numeric, y = AGB_numeric)) +
+  geom_point(aes(color = continent), size = 3, alpha = 0.7) +
+  geom_smooth(method = "lm", color = "black", se = FALSE, linetype = "dashed") +
+  labs(title = "Acúmulo de Biomassa (AGB) ao longo do Tempo",
+       subtitle = "Relação entre idade da restauração e estimativa de biomassa",
+       x = "Idade (anos)",
+       y = "AGB (ton/ha)",
+       color = "Continente") +
+  theme_bw()
+
+g4
+```
+
+### Gráfico 5: Top Biomas
+
+```{r}
+#| label: grafico-5
+
+g5 <- dados %>%
+  filter(!is.na(biome) & biome != "") %>%
+  count(biome) %>%
+  arrange(desc(n)) %>%
+  head(5) %>%
+  ggplot(aes(x = reorder(biome, n), y = n, fill = biome)) +
+  geom_col() +
+  coord_flip() +
+  labs(title = "Top 5 Biomas Estudados",
+       x = "Bioma",
+       y = "Número de Estudos") +
+  theme_minimal() +
+  guides(fill = "none")
+
+g5
+```

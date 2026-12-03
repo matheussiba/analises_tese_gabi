@@ -1,0 +1,460 @@
+---
+title: "ETL — Padronização da planilha da Revisão Sistemática"
+subtitle: "Fase 1: Tradução de cabeçalhos e valores categóricos curtos para inglês"
+author: "Matheus / Gabi"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    df-print: paged
+editor: visual
+---
+
+# Visão geral
+
+Este documento implementa a primeira fase do ETL da planilha
+`data/extraction-rs-gabi.csv` (extração bruta da revisão sistemática).
+
+**Princípios desta fase:**
+
+1.  **Não deletar nenhuma linha nem coluna** — preservamos as 368 linhas
+    originais.
+2.  **Renomear** todos os cabeçalhos do PT/misto para `snake_case` em
+    inglês.
+3.  **Traduzir** apenas valores categóricos curtos (lista finita conhecida)
+    nas colunas `source`, `status_initial_screening`,
+    `status_full_text_screening`, `usable_in_intro`,
+    `review_article_to_be_used`, e correções pontuais em `country`.
+4.  **Não padronizar** valores ainda (isso vem na Fase 2).
+5.  **Não traduzir** texto livre em PT (isso vem na Fase 3).
+6.  Salvar saída como CSV + XLSX em `data/extraction-rs-gabi-en.*`.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+pkgs <- c("readr", "dplyr", "tidyr", "stringr", "tibble", "writexl", "knitr")
+for (p in pkgs) {
+  if (!requireNamespace(p, quietly = TRUE)) install.packages(p)
+}
+
+library(readr)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(tibble)
+library(writexl)
+library(knitr)
+
+# Caminhos (este qmd vive em qmd/, dados em data/)
+PATH_RAW <- "../data/extraction-rs-gabi.csv"
+PATH_OUT_CSV <- "../data/extraction-rs-gabi-en.csv"
+PATH_OUT_XLSX <- "../data/extraction-rs-gabi-en.xlsx"
+```
+
+# 1. Importação dos dados brutos
+
+A planilha original tem as duas primeiras linhas como cabeçalhos do Excel
+(letras das colunas A, B, C... e agrupamentos como "Location",
+"Restoration", etc.). A linha **3** contém os nomes reais das colunas, e
+os dados começam na linha 4.
+
+```{r}
+#| label: importacao
+#| message: false
+#| warning: false
+
+dados_raw <- read_csv(
+  PATH_RAW,
+  skip = 2,
+  locale = locale(encoding = "UTF-8"),
+  show_col_types = FALSE,
+  col_types = cols(.default = col_character()) # lê tudo como texto pra preservar formatação
+)
+
+cat("Dimensões:", nrow(dados_raw), "linhas x", ncol(dados_raw), "colunas\n")
+```
+
+# 2. Mapeamento de cabeçalhos PT → EN
+
+Abaixo está o mapeamento completo (137 colunas). Coluna original
+→ nome final em `snake_case` inglês.
+
+```{r}
+#| label: mapeamento-cabecalhos
+
+# Mapeamento explícito coluna por coluna. Mantém a ORDEM original.
+col_rename <- c(
+  # --- Bibliográficas / Web of Science ---
+  "id"                                = "id",
+  "Publication Type"                  = "publication_type",
+  "Authors"                           = "authors",
+  "Book Authors"                      = "book_authors",
+  "Book Editors"                      = "book_editors",
+  "Book Group Authors"                = "book_group_authors",
+  "Author Full Names"                 = "author_full_names",
+  "Book Author Full Names"            = "book_author_full_names",
+  "Group Authors"                     = "group_authors",
+  "Article Title"                     = "article_title",
+  "Source Title"                      = "source_title",
+  "Book Series Title"                 = "book_series_title",
+  "Book Series Subtitle"              = "book_series_subtitle",
+  "Language"                          = "language",
+  "Document Type"                     = "document_type",
+  "Conference Title"                  = "conference_title",
+  "Conference Date"                   = "conference_date",
+  "Conference Location"               = "conference_location",
+  "Conference Sponsor"                = "conference_sponsor",
+  "Conference Host"                   = "conference_host",
+  "Author Keywords"                   = "author_keywords",
+  "Keywords Plus"                     = "keywords_plus",
+  "Abstract"                          = "abstract",
+  "Addresses"                         = "addresses",
+  "Affiliations"                      = "affiliations",
+  "Reprint Addresses"                 = "reprint_addresses",
+  "Email Addresses"                   = "email_addresses",
+  "Researcher Ids"                    = "researcher_ids",
+  "ORCIDs"                            = "orcids",
+  "Funding Orgs"                      = "funding_orgs",
+  "Funding Name Preferred"            = "funding_name_preferred",
+  "Funding Text"                      = "funding_text",
+  "Cited References"                  = "cited_references",
+  "Cited Reference Count"             = "cited_reference_count",
+  "Times Cited, WoS Core"             = "times_cited_wos_core",
+  "Times Cited, All Databases"        = "times_cited_all_databases",
+  "180 Day Usage Count"               = "usage_count_180_day",
+  "Since 2013 Usage Count"            = "usage_count_since_2013",
+  "Publisher"                         = "publisher",
+  "Publisher City"                    = "publisher_city",
+  "Publisher Address"                 = "publisher_address",
+  "ISSN"                              = "issn",
+  "eISSN"                             = "eissn",
+  "ISBN"                              = "isbn",
+  "Journal Abbreviation"              = "journal_abbreviation",
+  "Journal ISO Abbreviation"          = "journal_iso_abbreviation",
+  "Publication Date"                  = "publication_date",
+  "Publication Year"                  = "publication_year",
+  "Volume"                            = "volume",
+  "Issue"                             = "issue",
+  "Part Number"                       = "part_number",
+  "Supplement"                        = "supplement",
+  "Special Issue"                     = "special_issue",
+  "Meeting Abstract"                  = "meeting_abstract",
+  "Start Page"                        = "start_page",
+  "End Page"                          = "end_page",
+  "Article Number"                    = "article_number",
+  "DOI"                               = "doi",
+  "DOI Link"                          = "doi_link",
+  "Book DOI"                          = "book_doi",
+  "Early Access Date"                 = "early_access_date",
+  "Number of Pages"                   = "number_of_pages",
+  "WoS Categories"                    = "wos_categories",
+  "Web of Science Index"              = "web_of_science_index",
+  "Research Areas"                    = "research_areas",
+  "IDS Number"                        = "ids_number",
+  "Pubmed Id"                         = "pubmed_id",
+  "Open Access Designations"          = "open_access_designations",
+  "Highly Cited Status"               = "highly_cited_status",
+  "Hot Paper Status"                  = "hot_paper_status",
+  "Date of Export"                    = "date_of_export",
+  "UT (Unique WOS ID)"                = "ut_unique_wos_id",
+  "Web of Science Record"             = "web_of_science_record",
+
+  # --- Triagem / screening (em PT no original) ---
+  "Fonte"                                                = "source",
+  "Status"                                               = "status_initial_screening",
+  "Status após leitura completa"                         = "status_full_text_screening",
+  "ELICIT fase 1"                                        = "elicit_phase_1",
+  "ELICIT"                                               = "elicit_final",
+  "JUST. ELICIT"                                         = "elicit_justification",
+  "Justificativa, se não incluído"                       = "exclusion_reason",
+  "Pode ser usado na Intro"                              = "usable_in_intro",
+  "Artigo de revisão que será usado"                     = "review_article_to_be_used",
+  "Observações"                                          = "screening_notes",
+
+  # --- Localização ---
+  "continent"                                            = "continent",
+  "country"                                              = "country",
+  "coordinates (decimal degree)"                         = "coordinates_decimal_degree",
+  "biome"                                                = "biome",
+  "ecoregion"                                            = "ecoregion",
+  "precipitation (annual (mm))"                          = "precipitation_annual_mm",
+  "soil type"                                            = "soil_type",
+  "elevation (altitude média (m))"                       = "elevation_mean_m",
+  "temperature (mean annual mean (°C))"                  = "temperature_mean_annual_c",
+
+  # --- Restauração ---
+  "method"                                                          = "method",
+  "origin"                                                          = "origin",
+  "year of established (ano que começou o processo de restauração)" = "year_of_establishment",
+  "age"                                                             = "age",
+  "previous land use"                                               = "previous_land_use",
+  "years of degradation"                                            = "years_of_degradation",
+  "total area restored (m2)"                                        = "total_area_restored_m2",
+  "abandonment time (years)"                                        = "abandonment_time_years",
+  "distance from forest fragment (km)"                              = "distance_from_forest_fragment_km",
+
+  # --- Métricas / inventário florestal ---
+  "n trees (número de individuos registrados)"                              = "n_trees",
+  "n species"                                                               = "n_species",
+  "n natives"                                                               = "n_natives",
+  "n exotics"                                                               = "n_exotics",
+  "life forms evaluated"                                                    = "life_forms_evaluated",
+
+  # --- Equações alométricas / método ---
+  "allometric equation reference"                                            = "allometric_equation_reference",
+  "equation id"                                                              = "equation_id",
+  "method for biomass assessment"                                            = "method_for_biomass_assessment",
+  "equations developed from restored, conserved or secondary forests areas" = "equations_developed_from",
+  "same region of the experiment"                                            = "same_region_of_experiment",
+  "wood density inclusion"                                                   = "wood_density_inclusion",
+  "DBH inclusion"                                                            = "dbh_inclusion",
+  "height inclusion"                                                         = "height_inclusion",
+  "carbon conversion factor inclusion (%)"                                   = "carbon_conversion_factor_inclusion_pct",
+  "reference area"                                                           = "reference_area",
+  "n areas (restored) evaluated"                                             = "n_areas_restored_evaluated",
+  "plot size (m2)"                                                           = "plot_size_m2",
+  "total area sampled/ site (m2)"                                            = "total_area_sampled_per_site_m2",
+  "criteria of plant individuals' inclusion"                                 = "inclusion_criteria_plant_individuals",
+  "criteria of plant individuals' inclusion - explanation"                   = "inclusion_criteria_plant_individuals_explanation",
+
+  # --- Solo / outros compartimentos ---
+  "other compartments analyzed (regard to carbon)"                           = "other_compartments_analyzed",
+  "other compartments analyzed - description"                                = "other_compartments_analyzed_description",
+  "sample's number"                                                          = "sample_number",
+  "depth of the sample (cm)"                                                 = "sample_depth_cm",
+
+  # --- Resultados ---
+  "data by species are reported"                                             = "data_by_species_reported",
+  "list of species"                                                          = "species_list",
+  "AGB estimate (ton ha⁻¹)"                                                  = "agb_estimate_t_ha",
+  "standard error (AGB)"                                                     = "agb_standard_error",
+  "AGC estimate (t ha⁻¹)"                                                    = "agc_estimate_t_ha",
+  "standard error (AGC)"                                                     = "agc_standard_error",
+  "Shannon diversity index"                                                  = "shannon_diversity_index",
+
+  # --- Discussão / observações ---
+  "limitations"                                                              = "limitations",
+  "factors of influence on AGB recovery"                                     = "factors_influencing_agb_recovery",
+  "observations"                                                             = "study_observations",
+  "observations (description)"                                               = "study_observations_description",
+
+  # --- Coluna extra ---
+  "Coluna1"                                                                  = "extra_column_1"
+)
+
+# Validação: todas as colunas do CSV devem ter mapeamento, e vice-versa
+faltam_no_mapping <- setdiff(names(dados_raw), names(col_rename))
+sobram_no_mapping <- setdiff(names(col_rename), names(dados_raw))
+
+if (length(faltam_no_mapping) > 0) {
+  warning("Colunas no CSV sem mapeamento:\n  ",
+          paste(faltam_no_mapping, collapse = "\n  "))
+}
+if (length(sobram_no_mapping) > 0) {
+  warning("Mapeamentos sem coluna correspondente no CSV:\n  ",
+          paste(sobram_no_mapping, collapse = "\n  "))
+}
+
+# Tabela bonita do mapeamento pra revisar
+tabela_mapeamento <- tibble(
+  pos = seq_along(names(dados_raw)),
+  original_pt = names(dados_raw),
+  novo_en = unname(col_rename[names(dados_raw)])
+)
+
+kable(tabela_mapeamento, caption = "Mapeamento de cabeçalhos PT → EN (preserva ordem original)")
+```
+
+Aplicando o renomeamento:
+
+```{r}
+#| label: aplicar-rename
+
+dados_en <- dados_raw
+names(dados_en) <- unname(col_rename[names(dados_raw)])
+
+cat("Cabeçalhos após renomeamento:\n")
+print(names(dados_en))
+```
+
+# 3. Tradução de valores categóricos curtos
+
+Aqui traduzimos **apenas** as colunas cujos valores são uma lista finita
+conhecida (categóricos). Texto livre em PT (`exclusion_reason`,
+`screening_notes`, `limitations`, etc.) fica como está para a Fase 3.
+
+```{r}
+#| label: dict-traducao
+
+# Função utilitária: aplica um dicionário a um vetor, preservando NA e
+# mantendo o valor original se não tiver mapeamento.
+recode_dict <- function(x, dict) {
+  res <- x
+  # match case-insensitive e trim
+  norm <- str_trim(tolower(as.character(x)))
+  for (k in names(dict)) {
+    res[!is.na(norm) & norm == tolower(k)] <- dict[[k]]
+  }
+  res
+}
+
+# Dicionários (chave em PT, valor em EN) ----------------------------
+
+dict_status_initial <- c(
+  "sim"     = "yes",
+  "talvez"  = "maybe",
+  "entra"   = "include",
+  "yes"     = "yes"
+)
+
+dict_status_full_text <- c(
+  "sim"          = "yes",
+  "não"          = "no",
+  "nao"          = "no",
+  "sem acesso"   = "no access",
+  "falta dados"  = "missing data",
+  "n encontrado" = "not found",
+  "talvez nao"   = "likely no",
+  "talvez não"   = "likely no"
+)
+
+dict_yes_maybe <- c(
+  "sim"    = "yes",
+  "talvez" = "maybe",
+  "não"    = "no",
+  "nao"    = "no"
+)
+
+dict_country <- c(
+  "brasil"    = "Brazil",
+  "equador"   = "Ecuador",
+  "cambodian" = "Cambodia" # typo no original (gentílico em vez do país)
+)
+
+# Aplicação dos dicionários -----------------------------------------
+
+dados_en <- dados_en %>%
+  mutate(
+    status_initial_screening   = recode_dict(status_initial_screening,   dict_status_initial),
+    status_full_text_screening = recode_dict(status_full_text_screening, dict_status_full_text),
+    usable_in_intro            = recode_dict(usable_in_intro,            dict_yes_maybe),
+    review_article_to_be_used  = recode_dict(review_article_to_be_used,  dict_yes_maybe),
+    country                    = recode_dict(country,                    dict_country)
+  )
+
+# Mostrar resultado das traduções
+cat("=== status_initial_screening (antes vs depois) ===\n")
+print(table(dados_raw$Status, useNA = "ifany"))
+cat("→\n")
+print(table(dados_en$status_initial_screening, useNA = "ifany"))
+
+cat("\n=== status_full_text_screening (antes vs depois) ===\n")
+print(table(dados_raw[["Status após leitura completa"]], useNA = "ifany"))
+cat("→\n")
+print(table(dados_en$status_full_text_screening, useNA = "ifany"))
+
+cat("\n=== usable_in_intro ===\n")
+print(table(dados_en$usable_in_intro, useNA = "ifany"))
+
+cat("\n=== review_article_to_be_used ===\n")
+print(table(dados_en$review_article_to_be_used, useNA = "ifany"))
+
+cat("\n=== country (verificando se as correções PT→EN funcionaram) ===\n")
+print(sort(table(dados_en$country, useNA = "no"), decreasing = TRUE))
+```
+
+# 4. Auditoria: colunas com texto livre ainda em português
+
+Estas colunas ainda contêm texto em PT e serão tratadas na **Fase 3**
+(tradução manual célula a célula).
+
+```{r}
+#| label: auditoria-pt
+
+# Heurística simples: palavras/acentos comuns em PT que dificilmente
+# aparecem em inglês técnico.
+re_pt <- regex(
+  paste0(
+    "\\b(n[aã]o|maior|menor|por[eé]m|tamb[eé]m|al[eé]m|ap[oó]s|durante|",
+    "ano|anos|cada|esp[eé]cie|esp[eé]cies|altur|tronco|raiz|ra[ií]zes|",
+    "copa|folhas|madeira|m[ée]dia|m[ée]dio|valor|fixo|biomassa|estoque|",
+    "carbono|restaura[çc][aã]o|regenera[çc][aã]o|laborat[óo]rio|",
+    "pr[óo]pri[oa]|mesm[ao]|pequen[oa]|grand[ea]|trazem|reportam|usaram|",
+    "fizeram|mediram|adotad[oa]|esse|essa|aquele|aquela)\\b"
+  ),
+  ignore_case = TRUE
+)
+
+cols_livre_para_auditar <- c(
+  "exclusion_reason", "screening_notes",
+  "soil_type", "previous_land_use",
+  "allometric_equation_reference", "method_for_biomass_assessment",
+  "inclusion_criteria_plant_individuals",
+  "inclusion_criteria_plant_individuals_explanation",
+  "other_compartments_analyzed_description",
+  "wood_density_inclusion", "carbon_conversion_factor_inclusion_pct",
+  "limitations", "factors_influencing_agb_recovery",
+  "study_observations", "study_observations_description"
+)
+
+audit <- tibble(coluna = cols_livre_para_auditar) %>%
+  rowwise() %>%
+  mutate(
+    n_preenchidos = sum(!is.na(dados_en[[coluna]]) & dados_en[[coluna]] != ""),
+    n_em_pt = sum(
+      !is.na(dados_en[[coluna]]) &
+      str_detect(dados_en[[coluna]], re_pt)
+    )
+  ) %>%
+  ungroup() %>%
+  arrange(desc(n_em_pt))
+
+kable(audit, caption = "Colunas com texto livre em PT (alvos da Fase 3)")
+```
+
+# 5. Validação rápida do output
+
+```{r}
+#| label: validacao
+
+cat("Linhas:", nrow(dados_en), "(esperado: 368)\n")
+cat("Colunas:", ncol(dados_en), "(esperado: 137)\n\n")
+
+cat("Primeiras 3 linhas das colunas-chave:\n")
+dados_en %>%
+  select(id, article_title, status_initial_screening,
+         status_full_text_screening, country, continent, method) %>%
+  head(3) %>%
+  print()
+```
+
+# 6. Exportação (CSV + XLSX)
+
+```{r}
+#| label: export
+
+# CSV em UTF-8, separador vírgula, com aspas onde necessário
+write_csv(dados_en, PATH_OUT_CSV, na = "")
+
+# XLSX para inspeção visual no Excel
+write_xlsx(list(`extraction-rs-en` = dados_en), PATH_OUT_XLSX)
+
+cat("Salvo:\n  -", normalizePath(PATH_OUT_CSV, mustWork = FALSE), "\n")
+cat("  -", normalizePath(PATH_OUT_XLSX, mustWork = FALSE), "\n")
+```
+
+# Próximos passos
+
+-   **Fase 2** — Padronização coluna por coluna dos valores categóricos
+    de pesquisa: `method`, `origin`, `wood_density_inclusion`,
+    `dbh_inclusion`, `height_inclusion`, `reference_area`,
+    `data_by_species_reported`,
+    `carbon_conversion_factor_inclusion_pct`, `equations_developed_from`,
+    `life_forms_evaluated`. Também extração de colunas numéricas
+    derivadas (`age_first_numeric`, `agb_first_numeric`, `lat`, `lon`,
+    `dbh_min_cm` etc.) **adicionadas ao final, sem deletar nada**.
+-   **Fase 3** — Tradução manual do texto livre em PT (ver auditoria
+    acima).

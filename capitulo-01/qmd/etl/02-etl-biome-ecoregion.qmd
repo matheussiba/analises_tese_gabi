@@ -1,0 +1,130 @@
+---
+title: "ETL — Biome e ecoregion por coordenadas"
+subtitle: "RESOLVE Ecoregions 2017 para status_final = yes"
+author: "Matheus / Gabi"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+# Objetivo
+
+Preencher `biome` e `ecoregion` a partir de `coordinates (decimal degree)` para estudos com `status_final == "yes"`, usando o shapefile **RESOLVE Ecoregions 2017** (`BIOME_NAME`, `ECO_NAME`).
+
+- **Entrada:** `data/extraction-rs-gabi.csv` (ou `data/output/extraction-rs-gabi-clean.csv` se existir, preservando colunas da Fase 2a)
+- **Referência espacial:** `data/references/ecoregions2017/Ecoregions2017.shp`
+- **Saída:** `data/output/extraction-rs-gabi-clean.csv` e `.xlsx`
+- **Regra:** só preenche células vazias; valores já digitados são mantidos
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+pkgs <- c("readr", "dplyr", "stringr", "writexl", "knitr")
+for (p in pkgs) {
+  if (!requireNamespace(p, quietly = TRUE)) install.packages(p)
+}
+library(readr)
+library(dplyr)
+library(stringr)
+library(writexl)
+library(knitr)
+
+PATH_RAW <- "../data/extraction-rs-gabi.csv"
+PATH_CLEAN <- "../data/output/extraction-rs-gabi-clean.csv"
+PATH_OUT_CSV <- "../data/output/extraction-rs-gabi-clean.csv"
+PATH_OUT_XLSX <- "../data/output/extraction-rs-gabi-clean.xlsx"
+PATH_SHP <- "../data/references/ecoregions2017/Ecoregions2017.shp"
+PATH_AUDIT <- "../data/output/etl-biome-ecoregion-audit.csv"
+PATH_PY <- "../scripts/fill_biome_ecoregion.py"
+```
+
+```{r}
+#| label: import
+
+path_in <- if (file.exists(PATH_CLEAN)) PATH_CLEAN else PATH_RAW
+skip_in <- if (identical(normalizePath(path_in), normalizePath(PATH_RAW))) 2L else 0L
+cat("Entrada:", path_in, "| skiprows:", skip_in, "\n")
+```
+
+```{r}
+#| label: fill-biome
+
+if (!file.exists(PATH_SHP)) {
+  stop("Shapefile não encontrado: ", PATH_SHP,
+       "\nBaixe RESOLVE Ecoregions 2017 em data/references/ecoregions2017/")
+}
+if (!file.exists(PATH_PY)) {
+  stop("Script Python não encontrado: ", PATH_PY)
+}
+
+py <- Sys.which("python")
+if (!nzchar(py)) py <- Sys.which("python3")
+if (!nzchar(py)) stop("Python não encontrado no PATH (necessário geopandas).")
+
+cmd <- sprintf(
+  "%s %s --input %s --output %s --shp %s --skiprows %d",
+  shQuote(py),
+  shQuote(normalizePath(PATH_PY)),
+  shQuote(normalizePath(path_in)),
+  shQuote(normalizePath(PATH_OUT_CSV)),
+  shQuote(normalizePath(PATH_SHP)),
+  skip_in
+)
+cat(cmd, "\n\n")
+status <- system(cmd)
+if (status != 0) stop("fill_biome_ecoregion.py falhou com código ", status)
+
+dados <- read_csv(
+  PATH_OUT_CSV,
+  locale = locale(encoding = "UTF-8"),
+  show_col_types = FALSE,
+  col_types = cols(.default = col_character())
+)
+```
+
+```{r}
+#| label: audit
+
+is_empty <- function(x) is.na(x) | !nzchar(trimws(as.character(x)))
+
+df_yes <- dados %>% filter(tolower(trimws(status_final)) == "yes")
+
+cat("status_final = yes:", nrow(df_yes), "\n")
+cat("  coordenadas:", sum(!is_empty(df_yes[["coordinates (decimal degree)"]])), "\n")
+cat("  biome:", sum(!is_empty(df_yes$biome)), "\n")
+cat("  ecoregion:", sum(!is_empty(df_yes$ecoregion)), "\n")
+
+still_empty <- df_yes %>%
+  filter(is_empty(biome) | is_empty(ecoregion)) %>%
+  select(id, `coordinates (decimal degree)`, biome, ecoregion, country)
+
+if (nrow(still_empty) > 0) {
+  kable(still_empty, caption = "Linhas yes sem biome/ecoregion (revisão manual)")
+  write_csv(still_empty, PATH_AUDIT)
+}
+```
+
+```{r}
+#| label: export
+
+write_csv(dados, PATH_OUT_CSV, na = "")
+
+idx_phase1 <- match("status_phase_1", names(dados))
+stopifnot(!is.na(idx_phase1))
+
+cols_xlsx <- c("id", "Article Title", names(dados)[idx_phase1:ncol(dados)])
+dados_xlsx <- dados %>% select(all_of(cols_xlsx))
+
+sheets_xlsx <- list(extraction = dados_xlsx)
+if (file.exists("../data/references/ref-exclusion-codes.csv")) {
+  sheets_xlsx$ref_codes <- read_csv("../data/references/ref-exclusion-codes.csv", show_col_types = FALSE)
+}
+
+write_xlsx(sheets_xlsx, PATH_OUT_XLSX)
+
+cat("Exportado:\n  CSV:", normalizePath(PATH_OUT_CSV, mustWork = FALSE), "\n")
+cat("  XLSX:", normalizePath(PATH_OUT_XLSX, mustWork = FALSE), "\n")
+```

@@ -1,0 +1,37 @@
+======================================================
+INSTRUCOES PARA GERAR O FLUXOGRAMA PRISMA (VIA CSV)
+======================================================
+
+Arquivo:  prisma_new.csv
+Saida esperada:  diagrama equivalente ao prisma_new.zip
+
+COMO UTILIZAR:
+
+1. ACESSE A FERRAMENTA
+   Abra o navegador e acesse o aplicativo PRISMA:
+   https://estech.shinyapps.io/prisma_flowdiagram/
+
+2. FACA O UPLOAD DO ARQUIVO
+   Na pagina inicial, procure a opcao de upload e envie prisma_new.csv.
+
+3. AJUSTE AS CONFIGURACOES (MUITO IMPORTANTE)
+   Os dropdowns sob "Main options" no menu lateral esquerdo NAO sao
+   ajustados automaticamente pelo upload. Configure-os manualmente assim:
+
+     - Previous studies:            Not Included
+     - Other searches for studies:  Included
+     - Individual databases:        Included
+     - Individual registers:        Not Included
+
+4. GERE O GRAFICO
+   Clique em "Create flow diagram".
+
+5. DOWNLOAD
+   Faca o download do grafico no formato desejado.
+
+======================================================
+HISTORICO
+======================================================
+prisma_old.csv  ->  prisma_old.zip  (versao inicial, 71 estudos incluidos)
+prisma_new.csv  ->  prisma_new.zip  (versao atualizada, 121 estudos incluidos)
+======================================================

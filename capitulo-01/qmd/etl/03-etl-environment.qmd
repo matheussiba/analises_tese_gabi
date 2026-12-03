@@ -1,0 +1,97 @@
+---
+title: "ETL — Clima, solo e elevação"
+subtitle: "Padronização e preenchimento por coordenadas (status_final = yes)"
+author: "Matheus / Gabi"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+# Objetivo
+
+Padronizar e preencher (quando vazio) as colunas ambientais a partir de `coordinates (decimal degree)` para estudos incluídos (`status_final == "yes"`).
+
+| Coluna | Padronização | Fonte do preenchimento |
+|--------|----------------|------------------------|
+| `precipitation (annual (mm))` | inteiro (mm/ano); média se vários valores | WorldClim 2.1 / cache Open-Meteo |
+| `elevation (altitude média (m))` | inteiro (m) | WorldClim 2.1 / cache Open-Meteo |
+| `temperature (mean annual mean (°C))` | uma casa decimal, vírgula | WorldClim 2.1 / cache Open-Meteo |
+| `soil type` | textos únicos separados por `; ` | SoilGrids 2.0 — classe WRB |
+
+Valores já preenchidos na planilha são **padronizados** mas não substituídos pelo lookup.
+
+```{r}
+#| label: setup
+#| message: false
+
+pkgs <- c("readr", "knitr")
+for (p in pkgs) {
+  if (!requireNamespace(p, quietly = TRUE)) install.packages(p)
+}
+library(readr)
+library(knitr)
+
+PATH_IN <- "../data/output/extraction-rs-gabi-clean.csv"
+PATH_OUT <- "../data/output/extraction-rs-gabi-clean.csv"
+PATH_PY <- "../scripts/fill_env_from_coords.py"
+PATH_AUDIT <- "../data/output/etl-environment-audit.csv"
+```
+
+```{r}
+#| label: run-python
+
+py <- Sys.which("python")
+if (!nzchar(py)) py <- Sys.which("python3")
+if (!nzchar(py)) stop("Python não encontrado.")
+
+cmd <- sprintf(
+  "%s %s --input %s --output %s --skiprows 0",
+  shQuote(py),
+  shQuote(normalizePath(PATH_PY)),
+  shQuote(normalizePath(PATH_IN)),
+  shQuote(normalizePath(PATH_OUT))
+)
+cat(cmd, "\n\n")
+status <- system(cmd)
+if (status != 0) stop("fill_env_from_coords.py falhou.")
+```
+
+```{r}
+#| label: audit
+
+dados <- read_csv(
+  PATH_OUT,
+  show_col_types = FALSE,
+  col_types = cols(.default = col_character())
+)
+
+is_empty <- function(x) is.na(x) | !nzchar(trimws(as.character(x)))
+yes <- dados[tolower(trimws(dados$status_final)) == "yes", ]
+
+cols <- c(
+  "precipitation (annual (mm))",
+  "soil type",
+  "elevation (altitude média (m))",
+  "temperature (mean annual mean (°C))",
+  "coordinates (decimal degree)"
+)
+
+cat("status_final = yes:", nrow(yes), "\n")
+for (c in cols) {
+  cat(" ", c, ":", sum(!is_empty(yes[[c]])), "/", nrow(yes), "\n")
+}
+
+still <- yes[
+  is_empty(yes[["precipitation (annual (mm))"]]) |
+    is_empty(yes[["soil type"]]) |
+    is_empty(yes[["elevation (altitude média (m))"]]) |
+    is_empty(yes[["temperature (mean annual mean (°C))"]]),
+  c("id", cols)
+]
+
+if (nrow(still) > 0) {
+  kable(still, caption = "Linhas yes ainda incompletas")
+  write_csv(still, PATH_AUDIT)
+}
+```
