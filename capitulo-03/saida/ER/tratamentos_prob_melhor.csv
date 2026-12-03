@@ -1,11 +1,11 @@
 variavel,variavel_nome,tratamento,prob_melhor
 agb_plantio_kg,Biomassa (kg/parcela),T1,0.002
 agb_plantio_kg,Biomassa (kg/parcela),T2,0
-agb_plantio_kg,Biomassa (kg/parcela),T3,0.097
-agb_plantio_kg,Biomassa (kg/parcela),T4,0.4065
-agb_plantio_kg,Biomassa (kg/parcela),T5,0.0545
-agb_plantio_kg,Biomassa (kg/parcela),T6,0.057
-agb_plantio_kg,Biomassa (kg/parcela),T7,0.383
+agb_plantio_kg,Biomassa (kg/parcela),T3,0.1075
+agb_plantio_kg,Biomassa (kg/parcela),T4,0.336
+agb_plantio_kg,Biomassa (kg/parcela),T5,0.0425
+agb_plantio_kg,Biomassa (kg/parcela),T6,0.055
+agb_plantio_kg,Biomassa (kg/parcela),T7,0.457
 sobrev_plantio,Sobrevivência (% das 150 mudas),T1,0.33825
 sobrev_plantio,Sobrevivência (% das 150 mudas),T2,0.17558333333333334
 sobrev_plantio,Sobrevivência (% das 150 mudas),T3,0.0365

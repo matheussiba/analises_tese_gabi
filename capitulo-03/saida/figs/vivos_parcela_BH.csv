@@ -1,0 +1,579 @@
+parcela,especie,tipo,vivos_24m,parcela_f
+1,Schinus terebinthifolius,Outro,14,Parcela 1
+1,Croton floribundus,Recobrimento APC,13,Parcela 1
+1,Astronium graveolens,Diversidade,9,Parcela 1
+1,Cecropia pachystachya,Recobrimento,9,Parcela 1
+1,Inga vera,Recobrimento,9,Parcela 1
+1,Joannesia princeps,Recobrimento APC,9,Parcela 1
+1,Bixa orellana,Recobrimento,6,Parcela 1
+1,Senna multijuga,Recobrimento APC,6,Parcela 1
+1,Guazuma ulmifolia,Recobrimento APC,5,Parcela 1
+1,Hymenaea courbaril,Diversidade,5,Parcela 1
+1,Libidibia ferrea,Outro,4,Parcela 1
+1,Myrsine coriacea,Diversidade,4,Parcela 1
+1,Peltophorum dubium,Diversidade APC,3,Parcela 1
+1,Copaifera langsdorffii,Diversidade,2,Parcela 1
+1,Cedrela fissilis,Diversidade,1,Parcela 1
+1,Dalbergia nigra,Diversidade,1,Parcela 1
+1,Ni,Outro,1,Parcela 1
+1,Plathymenia reticulata,Outro,1,Parcela 1
+1,Tabebuia roseoalba,Diversidade,1,Parcela 1
+2,Peltophorum dubium,Diversidade APC,13,Parcela 2
+2,Anadenanthera macrocarpa,Diversidade,9,Parcela 2
+2,Bixa orellana,Recobrimento,9,Parcela 2
+2,Aspidosperma polyneuron,Diversidade,8,Parcela 2
+2,Inga vera,Recobrimento,8,Parcela 2
+2,Apeiba tibourbou,Recobrimento,7,Parcela 2
+2,Myrsine coriacea,Diversidade,6,Parcela 2
+2,Senna multijuga,Recobrimento APC,6,Parcela 2
+2,Joannesia princeps,Recobrimento APC,5,Parcela 2
+2,Senna alata,Recobrimento,5,Parcela 2
+2,Croton floribundus,Recobrimento APC,4,Parcela 2
+2,Dalbergia nigra,Diversidade,4,Parcela 2
+2,Psidium cattleyanum,Recobrimento,4,Parcela 2
+2,Ceiba speciosa,Diversidade APC,2,Parcela 2
+2,Pterogyne nitens,Diversidade APC,2,Parcela 2
+2,Guazuma ulmifolia,Recobrimento APC,1,Parcela 2
+2,Ni,Outro,1,Parcela 2
+3,Myrsine coriacea,Diversidade,16,Parcela 3
+3,Cecropia pachystachya,Recobrimento,11,Parcela 3
+3,Genipa americana,Diversidade,11,Parcela 3
+3,Apeiba tibourbou,Recobrimento,10,Parcela 3
+3,Inga vera,Recobrimento,10,Parcela 3
+3,Triplaris americana,Outro,10,Parcela 3
+3,Bixa orellana,Recobrimento,9,Parcela 3
+3,Schizolobium parahyba,Diversidade,9,Parcela 3
+3,Mabea fistulifera,Diversidade,5,Parcela 3
+3,Peltophorum dubium,Diversidade APC,5,Parcela 3
+3,Joannesia princeps,Recobrimento APC,4,Parcela 3
+3,Cedrela fissilis,Diversidade,3,Parcela 3
+3,Guazuma ulmifolia,Recobrimento APC,3,Parcela 3
+3,Psidium cattleyanum,Recobrimento,3,Parcela 3
+3,Colubrina glandulosa,Diversidade,2,Parcela 3
+3,Senna alata,Recobrimento,2,Parcela 3
+3,Cedrela sp.,Outro,1,Parcela 3
+3,Copaifera langsdorffii,Diversidade,1,Parcela 3
+3,Senna multijuga,Recobrimento APC,1,Parcela 3
+3,Sparattosperma leucanthum,Outro,1,Parcela 3
+4,Croton floribundus,Recobrimento APC,19,Parcela 4
+4,Guazuma ulmifolia,Recobrimento APC,11,Parcela 4
+4,Joannesia princeps,Recobrimento APC,10,Parcela 4
+4,Genipa americana,Diversidade,8,Parcela 4
+4,Schizolobium parahyba,Diversidade,8,Parcela 4
+4,Mabea fistulifera,Diversidade,6,Parcela 4
+4,Anadenanthera macrocarpa,Diversidade,5,Parcela 4
+4,Bixa orellana,Recobrimento,5,Parcela 4
+4,Handroanthus impetiginosus,Diversidade APC,5,Parcela 4
+4,Lafoensia pacari,Diversidade,5,Parcela 4
+4,Calophyllum brasiliense,Diversidade,4,Parcela 4
+4,Copaifera langsdorffii,Diversidade,4,Parcela 4
+4,Psidium cattleyanum,Recobrimento,4,Parcela 4
+4,Peltophorum dubium,Diversidade APC,3,Parcela 4
+4,Senna multijuga,Recobrimento APC,3,Parcela 4
+4,Triplaris americana,Outro,3,Parcela 4
+4,Cedrela odorata,Diversidade,2,Parcela 4
+4,Cedrela fissilis,Diversidade,1,Parcela 4
+4,Cedrela sp.,Outro,1,Parcela 4
+4,Colubrina glandulosa,Diversidade,1,Parcela 4
+5,Joannesia princeps,Recobrimento APC,10,Parcela 5
+5,Anadenanthera macrocarpa,Diversidade,9,Parcela 5
+5,Croton floribundus,Recobrimento APC,7,Parcela 5
+5,Albizia niopoides,Diversidade APC,6,Parcela 5
+5,Apeiba tibourbou,Recobrimento,6,Parcela 5
+5,Senna multijuga,Recobrimento APC,6,Parcela 5
+5,Genipa americana,Diversidade,5,Parcela 5
+5,Handroanthus impetiginosus,Diversidade APC,5,Parcela 5
+5,Peltophorum dubium,Diversidade APC,5,Parcela 5
+5,Cedrela fissilis,Diversidade,3,Parcela 5
+5,Ceiba speciosa,Diversidade APC,3,Parcela 5
+5,Citharexylum myrianthum,Diversidade APC,3,Parcela 5
+5,Psidium cattleyanum,Recobrimento,3,Parcela 5
+5,Sparattosperma leucanthum,Outro,3,Parcela 5
+5,Guazuma ulmifolia,Recobrimento APC,2,Parcela 5
+5,Ni,Outro,2,Parcela 5
+5,Astronium graveolens,Diversidade,1,Parcela 5
+5,Cedrela odorata,Diversidade,1,Parcela 5
+5,Hymenaea courbaril,Diversidade,1,Parcela 5
+5,Luehea divaricata,Recobrimento,1,Parcela 5
+6,Joannesia princeps,Recobrimento APC,15,Parcela 6
+6,Peltophorum dubium,Diversidade APC,14,Parcela 6
+6,Guazuma ulmifolia,Recobrimento APC,13,Parcela 6
+6,Croton floribundus,Recobrimento APC,10,Parcela 6
+6,Schinus terebinthifolius,Outro,10,Parcela 6
+6,Senegalia polyphylla,Recobrimento,10,Parcela 6
+6,Anadenanthera macrocarpa,Diversidade,9,Parcela 6
+6,Astronium graveolens,Diversidade,9,Parcela 6
+6,Handroanthus impetiginosus,Diversidade APC,7,Parcela 6
+6,Senna multijuga,Recobrimento APC,7,Parcela 6
+6,Paubrasilia echinata,Diversidade,6,Parcela 6
+6,Citharexylum myrianthum,Diversidade APC,5,Parcela 6
+6,Inga laurina,Recobrimento,5,Parcela 6
+6,Libidibia ferrea,Outro,1,Parcela 6
+6,Sparattosperma leucanthum,Outro,1,Parcela 6
+6,Zeyheria tuberculosa,Diversidade,1,Parcela 6
+7,Cecropia pachystachya,Recobrimento,13,Parcela 7
+7,Inga laurina,Recobrimento,10,Parcela 7
+7,Inga vera,Recobrimento,10,Parcela 7
+7,Mimosa artemisiana,Recobrimento,10,Parcela 7
+7,Peltophorum dubium,Diversidade APC,9,Parcela 7
+7,Senegalia polyphylla,Recobrimento,9,Parcela 7
+7,Astronium graveolens,Diversidade,7,Parcela 7
+7,Paubrasilia echinata,Diversidade,5,Parcela 7
+7,Schinus terebinthifolius,Outro,5,Parcela 7
+7,Copaifera langsdorffii,Diversidade,4,Parcela 7
+7,Aspidosperma polyneuron,Diversidade,3,Parcela 7
+7,Libidibia ferrea,Outro,3,Parcela 7
+7,Myrsine coriacea,Diversidade,3,Parcela 7
+7,Plathymenia reticulata,Outro,3,Parcela 7
+7,Cupania vernalis,Outro,2,Parcela 7
+7,Ni,Outro,2,Parcela 7
+7,Zeyheria tuberculosa,Diversidade,2,Parcela 7
+7,Cariniana legalis,Diversidade,1,Parcela 7
+7,Handroanthus heptaphyllus,Diversidade,1,Parcela 7
+7,Handroanthus impetiginosus,Diversidade APC,1,Parcela 7
+7,Hymenaea courbaril,Diversidade,1,Parcela 7
+7,Luehea divaricata,Recobrimento,1,Parcela 7
+7,Paratecoma peroba,Diversidade,1,Parcela 7
+7,Senna alata,Recobrimento,1,Parcela 7
+7,Senna multijuga,Recobrimento APC,1,Parcela 7
+7,Tabebuia roseoalba,Diversidade,1,Parcela 7
+8,Joannesia princeps,Recobrimento APC,15,Parcela 8
+8,Peltophorum dubium,Diversidade APC,13,Parcela 8
+8,Hymenaea courbaril,Diversidade,11,Parcela 8
+8,Schinus terebinthifolius,Outro,10,Parcela 8
+8,Cecropia pachystachya,Recobrimento,9,Parcela 8
+8,Inga laurina,Recobrimento,9,Parcela 8
+8,Croton floribundus,Recobrimento APC,7,Parcela 8
+8,Guazuma ulmifolia,Recobrimento APC,7,Parcela 8
+8,Libidibia ferrea,Outro,7,Parcela 8
+8,Copaifera langsdorffii,Diversidade,6,Parcela 8
+8,Senna multijuga,Recobrimento APC,6,Parcela 8
+8,Zeyheria tuberculosa,Diversidade,4,Parcela 8
+8,Aspidosperma polyneuron,Diversidade,3,Parcela 8
+8,Handroanthus chrysotrichus,Diversidade,3,Parcela 8
+8,Trema micrantha,Outro,2,Parcela 8
+8,Astronium graveolens,Diversidade,1,Parcela 8
+8,Inga vera,Recobrimento,1,Parcela 8
+8,Senna alata,Recobrimento,1,Parcela 8
+8,Tabebuia roseoalba,Diversidade,1,Parcela 8
+9,Croton floribundus,Recobrimento APC,11,Parcela 9
+9,Anadenanthera macrocarpa,Diversidade,9,Parcela 9
+9,Colubrina glandulosa,Diversidade,9,Parcela 9
+9,Guazuma ulmifolia,Recobrimento APC,9,Parcela 9
+9,Joannesia princeps,Recobrimento APC,9,Parcela 9
+9,Hymenaea courbaril,Diversidade,8,Parcela 9
+9,Apeiba tibourbou,Recobrimento,7,Parcela 9
+9,Senna multijuga,Recobrimento APC,6,Parcela 9
+9,Inga vera,Recobrimento,5,Parcela 9
+9,Bixa orellana,Recobrimento,3,Parcela 9
+9,Cordia trichotoma,Diversidade,3,Parcela 9
+9,Libidibia ferrea,Outro,3,Parcela 9
+9,Ni,Outro,3,Parcela 9
+9,Peltophorum dubium,Diversidade APC,3,Parcela 9
+9,Psidium cattleyanum,Recobrimento,3,Parcela 9
+9,Cedrela fissilis,Diversidade,2,Parcela 9
+9,Eschweilera ovata,Outro,2,Parcela 9
+9,Myrsine coriacea,Diversidade,2,Parcela 9
+9,Paratecoma peroba,Diversidade,2,Parcela 9
+9,Byrsonima sericea,Diversidade,1,Parcela 9
+9,Lecythis lurida,Outro,1,Parcela 9
+10,Cecropia pachystachya,Recobrimento,9,Parcela 10
+10,Inga vera,Recobrimento,9,Parcela 10
+10,Bixa orellana,Recobrimento,7,Parcela 10
+10,Anadenanthera macrocarpa,Diversidade,5,Parcela 10
+10,Apeiba tibourbou,Recobrimento,5,Parcela 10
+10,Joannesia princeps,Recobrimento APC,5,Parcela 10
+10,Triplaris americana,Outro,5,Parcela 10
+10,Calophyllum brasiliense,Diversidade,4,Parcela 10
+10,Cedrela fissilis,Diversidade,4,Parcela 10
+10,Genipa americana,Diversidade,4,Parcela 10
+10,Lafoensia pacari,Diversidade,4,Parcela 10
+10,Peltophorum dubium,Diversidade APC,4,Parcela 10
+10,Handroanthus heptaphyllus,Diversidade,3,Parcela 10
+10,Mabea fistulifera,Diversidade,3,Parcela 10
+10,Psidium cattleyanum,Recobrimento,3,Parcela 10
+10,Byrsonima sericea,Diversidade,2,Parcela 10
+10,Cedrela odorata,Diversidade,2,Parcela 10
+10,Guazuma ulmifolia,Recobrimento APC,2,Parcela 10
+10,Luehea divaricata,Recobrimento,2,Parcela 10
+10,Senna alata,Recobrimento,2,Parcela 10
+10,Copaifera langsdorffii,Diversidade,1,Parcela 10
+10,Cupania vernalis,Outro,1,Parcela 10
+10,Hymenaea courbaril,Diversidade,1,Parcela 10
+10,Ni,Outro,1,Parcela 10
+10,Senna multijuga,Recobrimento APC,1,Parcela 10
+10,Trema micrantha,Outro,1,Parcela 10
+11,Inga laurina,Recobrimento,10,Parcela 11
+11,Mimosa artemisiana,Recobrimento,10,Parcela 11
+11,Peltophorum dubium,Diversidade APC,10,Parcela 11
+11,Triplaris americana,Outro,10,Parcela 11
+11,Cecropia pachystachya,Recobrimento,9,Parcela 11
+11,Bixa orellana,Recobrimento,7,Parcela 11
+11,Handroanthus heptaphyllus,Diversidade,7,Parcela 11
+11,Senegalia polyphylla,Recobrimento,7,Parcela 11
+11,Anadenanthera macrocarpa,Diversidade,6,Parcela 11
+11,Calophyllum brasiliense,Diversidade,6,Parcela 11
+11,Apeiba tibourbou,Recobrimento,5,Parcela 11
+11,Lafoensia pacari,Diversidade,5,Parcela 11
+11,Joannesia princeps,Recobrimento APC,4,Parcela 11
+11,Albizia niopoides,Diversidade APC,2,Parcela 11
+11,Cedrela fissilis,Diversidade,2,Parcela 11
+11,Ceiba speciosa,Diversidade APC,2,Parcela 11
+11,Pterogyne nitens,Diversidade APC,2,Parcela 11
+11,Cupania vernalis,Outro,1,Parcela 11
+11,Hymenaea courbaril,Diversidade,1,Parcela 11
+11,Myroxylon peruiferum,Outro,1,Parcela 11
+11,Ni,Outro,1,Parcela 11
+12,Peltophorum dubium,Diversidade APC,16,Parcela 12
+12,Joannesia princeps,Recobrimento APC,11,Parcela 12
+12,Croton floribundus,Recobrimento APC,10,Parcela 12
+12,Senna multijuga,Recobrimento APC,9,Parcela 12
+12,Astronium graveolens,Diversidade,8,Parcela 12
+12,Cecropia pachystachya,Recobrimento,8,Parcela 12
+12,Guazuma ulmifolia,Recobrimento APC,7,Parcela 12
+12,Handroanthus chrysotrichus,Diversidade,7,Parcela 12
+12,Psidium cattleyanum,Recobrimento,5,Parcela 12
+12,Enterolobium contortisiliquum,Diversidade APC,4,Parcela 12
+12,Zeyheria tuberculosa,Diversidade,4,Parcela 12
+12,Apeiba tibourbou,Recobrimento,3,Parcela 12
+12,Cariniana estrellensis,Diversidade APC,3,Parcela 12
+12,Ceiba speciosa,Diversidade APC,3,Parcela 12
+12,Dalbergia nigra,Diversidade,2,Parcela 12
+12,Handroanthus heptaphyllus,Diversidade,2,Parcela 12
+12,Aegiphila integrifolia,Diversidade,1,Parcela 12
+12,Cariniana legalis,Diversidade,1,Parcela 12
+12,Cedrela fissilis,Diversidade,1,Parcela 12
+12,Cordia trichotoma,Diversidade,1,Parcela 12
+12,Hymenaea courbaril,Diversidade,1,Parcela 12
+12,Luehea divaricata,Recobrimento,1,Parcela 12
+12,Paubrasilia echinata,Diversidade,1,Parcela 12
+13,Joannesia princeps,Recobrimento APC,19,Parcela 13
+13,Croton floribundus,Recobrimento APC,17,Parcela 13
+13,Anadenanthera macrocarpa,Diversidade,9,Parcela 13
+13,Genipa americana,Diversidade,9,Parcela 13
+13,Lafoensia pacari,Diversidade,9,Parcela 13
+13,Guazuma ulmifolia,Recobrimento APC,8,Parcela 13
+13,Peltophorum dubium,Diversidade APC,7,Parcela 13
+13,Apeiba tibourbou,Recobrimento,5,Parcela 13
+13,Copaifera langsdorffii,Diversidade,4,Parcela 13
+13,Hymenaea courbaril,Diversidade,4,Parcela 13
+13,Senna multijuga,Recobrimento APC,4,Parcela 13
+13,Calophyllum brasiliense,Diversidade,2,Parcela 13
+13,Mabea fistulifera,Diversidade,2,Parcela 13
+13,Trema micrantha,Outro,2,Parcela 13
+13,Byrsonima sericea,Diversidade,1,Parcela 13
+13,Psidium cattleyanum,Recobrimento,1,Parcela 13
+14,Joannesia princeps,Recobrimento APC,19,Parcela 14
+14,Croton floribundus,Recobrimento APC,12,Parcela 14
+14,Peltophorum dubium,Diversidade APC,12,Parcela 14
+14,Plathymenia reticulata,Outro,12,Parcela 14
+14,Albizia niopoides,Diversidade APC,10,Parcela 14
+14,Colubrina glandulosa,Diversidade,7,Parcela 14
+14,Guazuma ulmifolia,Recobrimento APC,6,Parcela 14
+14,Hymenaea courbaril,Diversidade,5,Parcela 14
+14,Senna multijuga,Recobrimento APC,5,Parcela 14
+14,Apeiba tibourbou,Recobrimento,4,Parcela 14
+14,Cariniana estrellensis,Diversidade APC,4,Parcela 14
+14,Psidium cattleyanum,Recobrimento,2,Parcela 14
+14,Anadenanthera macrocarpa,Diversidade,1,Parcela 14
+14,Byrsonima sericea,Diversidade,1,Parcela 14
+14,Cecropia pachystachya,Recobrimento,1,Parcela 14
+14,Ni,Outro,1,Parcela 14
+15,Cecropia pachystachya,Recobrimento,17,Parcela 15
+15,Peltophorum dubium,Diversidade APC,14,Parcela 15
+15,Bixa orellana,Recobrimento,9,Parcela 15
+15,Senna alata,Recobrimento,9,Parcela 15
+15,Inga laurina,Recobrimento,8,Parcela 15
+15,Hymenaea courbaril,Diversidade,7,Parcela 15
+15,Astronium graveolens,Diversidade,6,Parcela 15
+15,Plathymenia reticulata,Outro,6,Parcela 15
+15,Senegalia polyphylla,Recobrimento,6,Parcela 15
+15,Colubrina glandulosa,Diversidade,5,Parcela 15
+15,Dalbergia nigra,Diversidade,4,Parcela 15
+15,Cedrela fissilis,Diversidade,3,Parcela 15
+15,Ni,Outro,2,Parcela 15
+15,Handroanthus impetiginosus,Diversidade APC,1,Parcela 15
+15,Sparattosperma leucanthum,Outro,1,Parcela 15
+15,Trema micrantha,Outro,1,Parcela 15
+17,Aegiphila integrifolia,Diversidade,14,Parcela 17
+17,Croton floribundus,Recobrimento APC,14,Parcela 17
+17,Guazuma ulmifolia,Recobrimento APC,10,Parcela 17
+17,Joannesia princeps,Recobrimento APC,10,Parcela 17
+17,Cecropia pachystachya,Recobrimento,9,Parcela 17
+17,Senna multijuga,Recobrimento APC,6,Parcela 17
+17,Mabea fistulifera,Diversidade,5,Parcela 17
+17,Albizia niopoides,Diversidade APC,4,Parcela 17
+17,Citharexylum myrianthum,Diversidade APC,4,Parcela 17
+17,Anadenanthera macrocarpa,Diversidade,3,Parcela 17
+17,Byrsonima sericea,Diversidade,3,Parcela 17
+17,Genipa americana,Diversidade,3,Parcela 17
+17,Handroanthus impetiginosus,Diversidade APC,3,Parcela 17
+17,Inga vera,Recobrimento,3,Parcela 17
+17,Lecythis lurida,Outro,3,Parcela 17
+17,Psidium cattleyanum,Recobrimento,3,Parcela 17
+17,Schizolobium parahyba,Diversidade,3,Parcela 17
+17,Cariniana estrellensis,Diversidade APC,2,Parcela 17
+17,Colubrina glandulosa,Diversidade,2,Parcela 17
+17,Copaifera langsdorffii,Diversidade,2,Parcela 17
+17,Hymenaea courbaril,Diversidade,2,Parcela 17
+17,Paubrasilia echinata,Diversidade,2,Parcela 17
+17,Zeyheria tuberculosa,Diversidade,2,Parcela 17
+17,Cordia trichotoma,Diversidade,1,Parcela 17
+17,Outra_especie,Outro,1,Parcela 17
+17,Paratecoma peroba,Diversidade,1,Parcela 17
+17,Schinus terebinthifolius,Outro,1,Parcela 17
+17,Senegalia polyphylla,Recobrimento,1,Parcela 17
+18,Apeiba tibourbou,Recobrimento,11,Parcela 18
+18,Inga laurina,Recobrimento,10,Parcela 18
+18,Inga vera,Recobrimento,10,Parcela 18
+18,Peltophorum dubium,Diversidade APC,9,Parcela 18
+18,Iochroma arborescens,Diversidade,7,Parcela 18
+18,Bixa orellana,Recobrimento,6,Parcela 18
+18,Handroanthus chrysotrichus,Diversidade,6,Parcela 18
+18,Hymenaea courbaril,Diversidade,6,Parcela 18
+18,Senna alata,Recobrimento,6,Parcela 18
+18,Joannesia princeps,Recobrimento APC,5,Parcela 18
+18,Copaifera langsdorffii,Diversidade,4,Parcela 18
+18,Enterolobium contortisiliquum,Diversidade APC,4,Parcela 18
+18,Paubrasilia echinata,Diversidade,4,Parcela 18
+18,Senna multijuga,Recobrimento APC,4,Parcela 18
+18,Albizia niopoides,Diversidade APC,3,Parcela 18
+18,Cecropia pachystachya,Recobrimento,3,Parcela 18
+18,Handroanthus impetiginosus,Diversidade APC,3,Parcela 18
+18,Cordia trichotoma,Diversidade,2,Parcela 18
+18,Cupania bracteosa,Outro,2,Parcela 18
+18,Ni,Outro,2,Parcela 18
+18,Aegiphila integrifolia,Diversidade,1,Parcela 18
+18,Cariniana legalis,Diversidade,1,Parcela 18
+18,Guazuma ulmifolia,Recobrimento APC,1,Parcela 18
+18,Lecythis lurida,Outro,1,Parcela 18
+18,Outra_especie,Outro,1,Parcela 18
+18,Paratecoma peroba,Diversidade,1,Parcela 18
+18,Psidium guineense,Recobrimento,1,Parcela 18
+18,Trema micrantha,Outro,1,Parcela 18
+19,Cecropia pachystachya,Recobrimento,20,Parcela 19
+19,Astronium graveolens,Diversidade,13,Parcela 19
+19,Bixa orellana,Recobrimento,10,Parcela 19
+19,Inga vera,Recobrimento,9,Parcela 19
+19,Aspidosperma polyneuron,Diversidade,4,Parcela 19
+19,Psidium cattleyanum,Recobrimento,4,Parcela 19
+19,Colubrina glandulosa,Diversidade,3,Parcela 19
+19,Hymenaea courbaril,Diversidade,3,Parcela 19
+19,Luehea divaricata,Recobrimento,3,Parcela 19
+19,Senegalia polyphylla,Recobrimento,3,Parcela 19
+19,Copaifera langsdorffii,Diversidade,2,Parcela 19
+19,Croton floribundus,Recobrimento APC,2,Parcela 19
+19,Cupania bracteosa,Outro,2,Parcela 19
+19,Lecythis lurida,Outro,2,Parcela 19
+19,Mimosa artemisiana,Recobrimento,2,Parcela 19
+19,Ni,Outro,2,Parcela 19
+19,Peltophorum dubium,Diversidade APC,2,Parcela 19
+19,Aegiphila integrifolia,Diversidade,1,Parcela 19
+19,Guazuma ulmifolia,Recobrimento APC,1,Parcela 19
+19,Handroanthus heptaphyllus,Diversidade,1,Parcela 19
+19,Iochroma arborescens,Diversidade,1,Parcela 19
+19,Psidium guineense,Recobrimento,1,Parcela 19
+20,Astronium graveolens,Diversidade,14,Parcela 20
+20,Cecropia pachystachya,Recobrimento,10,Parcela 20
+20,Ni,Outro,8,Parcela 20
+20,Croton floribundus,Recobrimento APC,6,Parcela 20
+20,Aegiphila integrifolia,Diversidade,5,Parcela 20
+20,Colubrina glandulosa,Diversidade,5,Parcela 20
+20,Cupania bracteosa,Outro,5,Parcela 20
+20,Inga laurina,Recobrimento,4,Parcela 20
+20,Psidium guineense,Recobrimento,4,Parcela 20
+20,Byrsonima sericea,Diversidade,3,Parcela 20
+20,Psidium cattleyanum,Recobrimento,3,Parcela 20
+20,Bixa orellana,Recobrimento,2,Parcela 20
+20,Libidibia ferrea,Outro,2,Parcela 20
+20,Luehea divaricata,Recobrimento,2,Parcela 20
+20,Mimosa artemisiana,Recobrimento,2,Parcela 20
+20,Albizia niopoides,Diversidade APC,1,Parcela 20
+20,Casearia sylvestris,Outro,1,Parcela 20
+20,Cordia trichotoma,Diversidade,1,Parcela 20
+20,Inga vera,Recobrimento,1,Parcela 20
+20,Iochroma arborescens,Diversidade,1,Parcela 20
+20,Schizolobium parahyba,Diversidade,1,Parcela 20
+20,Senna multijuga,Recobrimento APC,1,Parcela 20
+20,Sparattosperma leucanthum,Outro,1,Parcela 20
+21,Peltophorum dubium,Diversidade APC,18,Parcela 21
+21,Joannesia princeps,Recobrimento APC,9,Parcela 21
+21,Albizia niopoides,Diversidade APC,7,Parcela 21
+21,Handroanthus chrysotrichus,Diversidade,7,Parcela 21
+21,Astronium graveolens,Diversidade,6,Parcela 21
+21,Croton floribundus,Recobrimento APC,5,Parcela 21
+21,Dalbergia nigra,Diversidade,5,Parcela 21
+21,Apeiba tibourbou,Recobrimento,4,Parcela 21
+21,Bixa orellana,Recobrimento,4,Parcela 21
+21,Cupania vernalis,Outro,4,Parcela 21
+21,Luehea divaricata,Recobrimento,4,Parcela 21
+21,Psidium cattleyanum,Recobrimento,4,Parcela 21
+21,Iochroma arborescens,Diversidade,3,Parcela 21
+21,Myroxylon peruiferum,Outro,3,Parcela 21
+21,Senna multijuga,Recobrimento APC,3,Parcela 21
+21,Handroanthus impetiginosus,Diversidade APC,2,Parcela 21
+21,Inga laurina,Recobrimento,2,Parcela 21
+21,Lecythis lurida,Outro,2,Parcela 21
+21,Aegiphila integrifolia,Diversidade,1,Parcela 21
+21,Cariniana legalis,Diversidade,1,Parcela 21
+21,Cecropia pachystachya,Recobrimento,1,Parcela 21
+21,Cordia trichotoma,Diversidade,1,Parcela 21
+21,Enterolobium contortisiliquum,Diversidade APC,1,Parcela 21
+21,Eschweilera ovata,Outro,1,Parcela 21
+21,Guazuma ulmifolia,Recobrimento APC,1,Parcela 21
+21,Inga vera,Recobrimento,1,Parcela 21
+21,Paratecoma peroba,Diversidade,1,Parcela 21
+21,Senegalia polyphylla,Recobrimento,1,Parcela 21
+22,Lafoensia pacari,Diversidade,10,Parcela 22
+22,Triplaris americana,Outro,9,Parcela 22
+22,Bixa orellana,Recobrimento,8,Parcela 22
+22,Schizolobium parahyba,Diversidade,7,Parcela 22
+22,Senna alata,Recobrimento,7,Parcela 22
+22,Anadenanthera macrocarpa,Diversidade,6,Parcela 22
+22,Apeiba tibourbou,Recobrimento,6,Parcela 22
+22,Calophyllum brasiliense,Diversidade,6,Parcela 22
+22,Cecropia pachystachya,Recobrimento,6,Parcela 22
+22,Inga vera,Recobrimento,5,Parcela 22
+22,Joannesia princeps,Recobrimento APC,5,Parcela 22
+22,Byrsonima sericea,Diversidade,4,Parcela 22
+22,Cordia trichotoma,Diversidade,4,Parcela 22
+22,Guazuma ulmifolia,Recobrimento APC,4,Parcela 22
+22,Mimosa artemisiana,Recobrimento,4,Parcela 22
+22,Peltophorum dubium,Diversidade APC,4,Parcela 22
+22,Cedrela sp.,Outro,3,Parcela 22
+22,Cupania bracteosa,Outro,3,Parcela 22
+22,Luehea divaricata,Recobrimento,3,Parcela 22
+22,Ni,Outro,2,Parcela 22
+22,Senegalia polyphylla,Recobrimento,2,Parcela 22
+22,Aegiphila integrifolia,Diversidade,1,Parcela 22
+22,Albizia niopoides,Diversidade APC,1,Parcela 22
+22,Lecythis lurida,Outro,1,Parcela 22
+22,Senna multijuga,Recobrimento APC,1,Parcela 22
+22,Trema micrantha,Outro,1,Parcela 22
+23,Joannesia princeps,Recobrimento APC,14,Parcela 23
+23,Croton floribundus,Recobrimento APC,12,Parcela 23
+23,Senna multijuga,Recobrimento APC,10,Parcela 23
+23,Cordia trichotoma,Diversidade,7,Parcela 23
+23,Guazuma ulmifolia,Recobrimento APC,6,Parcela 23
+23,Hymenaea courbaril,Diversidade,5,Parcela 23
+23,Mabea fistulifera,Diversidade,5,Parcela 23
+23,Aegiphila integrifolia,Diversidade,4,Parcela 23
+23,Cecropia pachystachya,Recobrimento,4,Parcela 23
+23,Cedrela sp.,Outro,4,Parcela 23
+23,Byrsonima sericea,Diversidade,3,Parcela 23
+23,Lafoensia pacari,Diversidade,3,Parcela 23
+23,Mimosa artemisiana,Recobrimento,3,Parcela 23
+23,Astronium graveolens,Diversidade,2,Parcela 23
+23,Calophyllum brasiliense,Diversidade,2,Parcela 23
+23,Colubrina glandulosa,Diversidade,2,Parcela 23
+23,Ni,Outro,2,Parcela 23
+23,Peltophorum dubium,Diversidade APC,2,Parcela 23
+23,Zeyheria tuberculosa,Diversidade,2,Parcela 23
+23,Anadenanthera macrocarpa,Diversidade,1,Parcela 23
+23,Cupania bracteosa,Outro,1,Parcela 23
+23,Lecythis lurida,Outro,1,Parcela 23
+23,Psidium cattleyanum,Recobrimento,1,Parcela 23
+23,Senegalia polyphylla,Recobrimento,1,Parcela 23
+24,Astronium graveolens,Diversidade,16,Parcela 24
+24,Senna multijuga,Recobrimento APC,10,Parcela 24
+24,Cecropia pachystachya,Recobrimento,9,Parcela 24
+24,Joannesia princeps,Recobrimento APC,9,Parcela 24
+24,Croton floribundus,Recobrimento APC,7,Parcela 24
+24,Genipa americana,Diversidade,6,Parcela 24
+24,Colubrina glandulosa,Diversidade,5,Parcela 24
+24,Guazuma ulmifolia,Recobrimento APC,5,Parcela 24
+24,Mimosa artemisiana,Recobrimento,5,Parcela 24
+24,Psidium cattleyanum,Recobrimento,5,Parcela 24
+24,Mabea fistulifera,Diversidade,4,Parcela 24
+24,Senegalia polyphylla,Recobrimento,4,Parcela 24
+24,Aegiphila integrifolia,Diversidade,3,Parcela 24
+24,Copaifera langsdorffii,Diversidade,3,Parcela 24
+24,Peltophorum dubium,Diversidade APC,3,Parcela 24
+24,Calophyllum brasiliense,Diversidade,2,Parcela 24
+24,Hymenaea courbaril,Diversidade,2,Parcela 24
+24,Ni,Outro,2,Parcela 24
+24,Albizia niopoides,Diversidade APC,1,Parcela 24
+24,Cedrela fissilis,Diversidade,1,Parcela 24
+24,Cordia trichotoma,Diversidade,1,Parcela 24
+24,Cupania bracteosa,Outro,1,Parcela 24
+24,Enterolobium contortisiliquum,Diversidade APC,1,Parcela 24
+25,Cecropia pachystachya,Recobrimento,12,Parcela 25
+25,Peltophorum dubium,Diversidade APC,11,Parcela 25
+25,Schizolobium parahyba,Diversidade,9,Parcela 25
+25,Cordia trichotoma,Diversidade,8,Parcela 25
+25,Senna alata,Recobrimento,7,Parcela 25
+25,Luehea divaricata,Recobrimento,6,Parcela 25
+25,Joannesia princeps,Recobrimento APC,5,Parcela 25
+25,Psidium cattleyanum,Recobrimento,5,Parcela 25
+25,Byrsonima sericea,Diversidade,4,Parcela 25
+25,Ceiba speciosa,Diversidade APC,3,Parcela 25
+25,Myroxylon peruiferum,Outro,3,Parcela 25
+25,Ni,Outro,3,Parcela 25
+25,Psidium guineense,Recobrimento,3,Parcela 25
+25,Bixa orellana,Recobrimento,2,Parcela 25
+25,Calophyllum brasiliense,Diversidade,2,Parcela 25
+25,Genipa americana,Diversidade,2,Parcela 25
+25,Guazuma ulmifolia,Recobrimento APC,2,Parcela 25
+25,Senna multijuga,Recobrimento APC,2,Parcela 25
+25,Astronium graveolens,Diversidade,1,Parcela 25
+25,Cupania bracteosa,Outro,1,Parcela 25
+25,Hymenaea courbaril,Diversidade,1,Parcela 25
+25,Trema micrantha,Outro,1,Parcela 25
+27,Inga laurina,Recobrimento,10,Parcela 27
+27,Joannesia princeps,Recobrimento APC,9,Parcela 27
+27,Senna multijuga,Recobrimento APC,8,Parcela 27
+27,Plathymenia reticulata,Outro,7,Parcela 27
+27,Guazuma ulmifolia,Recobrimento APC,6,Parcela 27
+27,Mimosa artemisiana,Recobrimento,6,Parcela 27
+27,Peltophorum dubium,Diversidade APC,6,Parcela 27
+27,Cordia trichotoma,Diversidade,5,Parcela 27
+27,Enterolobium contortisiliquum,Diversidade APC,4,Parcela 27
+27,Citharexylum myrianthum,Diversidade APC,3,Parcela 27
+27,Paratecoma peroba,Diversidade,3,Parcela 27
+27,Psidium cattleyanum,Recobrimento,3,Parcela 27
+27,Ceiba speciosa,Diversidade APC,2,Parcela 27
+27,Croton floribundus,Recobrimento APC,2,Parcela 27
+27,Paubrasilia echinata,Diversidade,2,Parcela 27
+27,Cariniana legalis,Diversidade,1,Parcela 27
+27,Cupania bracteosa,Outro,1,Parcela 27
+27,Senegalia polyphylla,Recobrimento,1,Parcela 27
+28,Joannesia princeps,Recobrimento APC,15,Parcela 28
+28,Senegalia polyphylla,Recobrimento,11,Parcela 28
+28,Senna multijuga,Recobrimento APC,7,Parcela 28
+28,Cordia trichotoma,Diversidade,4,Parcela 28
+28,Calophyllum brasiliense,Diversidade,3,Parcela 28
+28,Citharexylum myrianthum,Diversidade APC,3,Parcela 28
+28,Croton floribundus,Recobrimento APC,3,Parcela 28
+28,Guazuma ulmifolia,Recobrimento APC,3,Parcela 28
+28,Myroxylon peruiferum,Outro,3,Parcela 28
+28,Ni,Outro,3,Parcela 28
+28,Peltophorum dubium,Diversidade APC,3,Parcela 28
+28,Triplaris americana,Outro,3,Parcela 28
+28,Anadenanthera macrocarpa,Diversidade,2,Parcela 28
+28,Ceiba speciosa,Diversidade APC,2,Parcela 28
+28,Handroanthus impetiginosus,Diversidade APC,2,Parcela 28
+28,Psidium cattleyanum,Recobrimento,2,Parcela 28
+28,Byrsonima sericea,Diversidade,1,Parcela 28
+28,Casearia sylvestris,Outro,1,Parcela 28
+28,Hymenaea courbaril,Diversidade,1,Parcela 28
+28,Psidium guineense,Recobrimento,1,Parcela 28
+28,Trema micrantha,Outro,1,Parcela 28
+29,Senegalia polyphylla,Recobrimento,9,Parcela 29
+29,Cordia trichotoma,Diversidade,8,Parcela 29
+29,Mimosa artemisiana,Recobrimento,8,Parcela 29
+29,Dalbergia nigra,Diversidade,4,Parcela 29
+29,Inga laurina,Recobrimento,4,Parcela 29
+29,Lafoensia pacari,Diversidade,4,Parcela 29
+29,Luehea divaricata,Recobrimento,4,Parcela 29
+29,Cedrela fissilis,Diversidade,3,Parcela 29
+29,Genipa americana,Diversidade,3,Parcela 29
+29,Psidium guineense,Recobrimento,2,Parcela 29
+29,Tabebuia roseoalba,Diversidade,2,Parcela 29
+29,Cecropia pachystachya,Recobrimento,1,Parcela 29
+29,Copaifera langsdorffii,Diversidade,1,Parcela 29
+29,Handroanthus chrysotrichus,Diversidade,1,Parcela 29
+29,Libidibia ferrea,Outro,1,Parcela 29
+29,Mabea fistulifera,Diversidade,1,Parcela 29
+29,Paubrasilia echinata,Diversidade,1,Parcela 29
+29,Psidium cattleyanum,Recobrimento,1,Parcela 29
+29,Trema micrantha,Outro,1,Parcela 29

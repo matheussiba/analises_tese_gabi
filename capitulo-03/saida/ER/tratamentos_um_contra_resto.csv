@@ -2,10 +2,10 @@ variavel,variavel_nome,tratamento,delta,p,p_holm
 agb_plantio_kg,Biomassa (kg/parcela),T1,-0.16666666666666666,0.6224372189915914,1
 agb_plantio_kg,Biomassa (kg/parcela),T2,-0.2916666666666667,0.3754459648987783,1
 agb_plantio_kg,Biomassa (kg/parcela),T3,0.041666666666666664,0.9215512916785049,1
-agb_plantio_kg,Biomassa (kg/parcela),T4,0.3125,0.3411113658186846,1
-agb_plantio_kg,Biomassa (kg/parcela),T5,-0.0625,0.8696264115029506,1
-agb_plantio_kg,Biomassa (kg/parcela),T6,-0.125,0.7180301573923467,1
-agb_plantio_kg,Biomassa (kg/parcela),T7,0.2916666666666667,0.37544596489877824,1
+agb_plantio_kg,Biomassa (kg/parcela),T4,0.2916666666666667,0.37544596489877824,1
+agb_plantio_kg,Biomassa (kg/parcela),T5,-0.125,0.7180301573923467,1
+agb_plantio_kg,Biomassa (kg/parcela),T6,-0.14583333333333334,0.6695644097987716,1
+agb_plantio_kg,Biomassa (kg/parcela),T7,0.3958333333333333,0.2245246020098881,1
 sobrev_plantio,Sobrevivência (% das 150 mudas),T1,0.3125,0.34051600718978836,1
 sobrev_plantio,Sobrevivência (% das 150 mudas),T2,0.22916666666666666,0.4900625707136852,1
 sobrev_plantio,Sobrevivência (% das 150 mudas),T3,-0.20833333333333334,0.5323156257184507,1

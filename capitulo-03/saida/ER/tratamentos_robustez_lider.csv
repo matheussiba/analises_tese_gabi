@@ -1,5 +1,5 @@
 variavel,variavel_nome,lider,mediana_lider,segundo,mediana_segundo,parcela_retirada,posicao_sem_melhor_parcela,prop_jackknife_lider
-agb_plantio_kg,Biomassa (kg/parcela),T7,670.7865503407423,T4,629.8347422305977,19,1,0.9285714285714286
+agb_plantio_kg,Biomassa (kg/parcela),T7,705.5614683241033,T4,618.2716810763862,19,1,0.9285714285714286
 sobrev_plantio,Sobrevivência (% das 150 mudas),T1,0.4866666666666667,T7,0.4733333333333334,7,3,0.6428571428571429
 riqueza_plantio,Riqueza,T1,19.5,T2,19.5,20,5,0.7142857142857143
 altura_plantio_m,Altura média (m),T4,3.0401630434782607,T3,2.766663885799036,23,1,1

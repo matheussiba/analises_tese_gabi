@@ -24,8 +24,9 @@ suppressPackageStartupMessages({
   library(ggplot2)
   library(patchwork)
   library(scales)
-  library(BIOMASS)
   library(vegan)
+  library(glmmTMB)
+  library(emmeans)
 })
 
 sf::sf_use_s2(FALSE)
@@ -39,12 +40,23 @@ MUDAS_PLANTADAS <- 150L
 # kg/m³ a conta dá milhões de quilos por árvore).
 FEREZ <- c(b0 = 6.039, b_sa = 0.945, b_ht = 0.961, b_wd = 1.022)
 FRACAO_CARBONO <- 0.47
+# Densidade da madeira: Global Wood Density Database v.2 (Fischer et al. 2026,
+# Zenodo 10.5281/zenodo.16919509). Média por espécie = estimativa hierárquica
+# wsg_est; SD derivado da dispersão dos registros brutos. Construído por
+# R/build_gwdd_v2.R. Substitui a base Zanne et al. (2009) do pacote BIOMASS.
+GWDD_V2_ARQ <- "gwdd_v2_lookup.rds"
+.gwdd_cache <- new.env(parent = emptyenv())
 LIMIAR_DAP_CM <- 5
 LIMIAR_MUDA_CM <- 1
 # D30 acima disso é erro de digitação: nenhum fuste das duas fazendas tem DAP
 # acima de 29 cm. O fuste fica sem área seccional, o indivíduo sem biomassa,
 # e o caso vai para d30_suspeito.csv. A planilha não é alterada.
 D30_MAX_PLAUSIVEL_CM <- 50
+# Domínio de calibração de Ferez et al. (2015): SA de 3,8–432 cm² ≈ D30 de
+# 2,2–23,4 cm (usamos 2,2–23,6 cm). Sensibilidade: biomassa só com indivíduos
+# cujo D30 máximo cai nesse intervalo.
+FEREZ_D30_MIN_CM <- 2.2
+FEREZ_D30_MAX_CM <- 23.6
 WD_MIN <- 0.08
 WD_MAX <- 1.39
 N_SIM_WD <- 1000L
@@ -325,7 +337,24 @@ agregar_individuos <- function(fustes) {
     )
 }
 
-densidade_madeira <- function(individuos, cod) {
+carregar_gwdd_v2 <- function(raiz) {
+  arq <- file.path(pasta_entrada(raiz), GWDD_V2_ARQ)
+  chave <- normalizePath(arq, mustWork = FALSE)
+  if (!is.null(.gwdd_cache[[chave]])) return(.gwdd_cache[[chave]])
+  if (!file.exists(arq)) {
+    stop("Lookup do GWDD v.2 não encontrado em ", arq,
+         ". Rode R/build_gwdd_v2.R para gerá-lo.")
+  }
+  lk <- readRDS(arq)
+  .gwdd_cache[[chave]] <- lk
+  lk
+}
+
+# Densidade da madeira pelo GWDD v.2 (Fischer et al. 2026). Casamento por
+# binômio (espécie) -> gênero -> média do próprio sítio. Retorna meanWD e sdWD
+# em g/cm³ e o nível taxonômico atingido.
+densidade_madeira <- function(individuos, cod, raiz) {
+  lk <- carregar_gwdd_v2(raiz)
   tab <- individuos %>% distinct(especie)
   partes <- str_split(str_squish(tab$especie), "\\s+")
   genus <- vapply(partes, function(p) p[1], character(1))
@@ -336,16 +365,42 @@ densidade_madeira <- function(individuos, cod) {
   sem_nome <- ascii_lower(genus) %in% c("ni", "n/i", "outra_especie", "outra")
   genus[sem_nome] <- NA_character_
   species[sem_nome] <- NA_character_
-  # A média de fallback é a do próprio sítio.
-  m <- getWoodDensity(
-    genus = genus, species = species,
-    stand = rep(cod, nrow(tab)), region = "SouthAmericaTrop", verbose = FALSE
-  )
-  tab %>%
-    mutate(
-      wd = m$meanWD, wd_sd = m$sdWD,
-      wd_nivel = as.character(m$levelWD), wd_n = m$nInd
-    )
+  binomial <- ifelse(is.na(genus) | is.na(species), NA_character_,
+                     str_squish(paste(genus, species)))
+
+  n <- nrow(tab)
+  wd <- rep(NA_real_, n); wd_sd <- rep(NA_real_, n)
+  wd_nivel <- rep(NA_character_, n); wd_n <- rep(NA_integer_, n)
+
+  # Nível espécie (binômio)
+  i_sp <- match(binomial, lk$especie$binomial)
+  ok <- !is.na(i_sp)
+  wd[ok] <- lk$especie$meanWD[i_sp[ok]]
+  wd_sd[ok] <- lk$especie$sdWD[i_sp[ok]]
+  wd_nivel[ok] <- "species"; wd_n[ok] <- lk$especie$n[i_sp[ok]]
+
+  # Nível gênero
+  falta <- is.na(wd)
+  i_ge <- match(genus, lk$genero$genus)
+  usa <- falta & !is.na(i_ge)
+  wd[usa] <- lk$genero$meanWD[i_ge[usa]]
+  wd_sd[usa] <- lk$genero$sdWD[i_ge[usa]]
+  wd_nivel[usa] <- "genus"; wd_n[usa] <- lk$genero$n[i_ge[usa]]
+
+  # Fallback: média do próprio sítio (espécies já resolvidas desta fazenda)
+  falta <- is.na(wd)
+  if (any(falta)) {
+    media_sitio <- mean(wd[!falta], na.rm = TRUE)
+    sd_sitio <- mean(wd_sd[!falta], na.rm = TRUE)
+    if (!is.finite(media_sitio)) { media_sitio <- lk$global$meanWD; sd_sitio <- lk$global$sdWD }
+    wd[falta] <- media_sitio
+    wd_sd[falta] <- ifelse(is.finite(sd_sitio), sd_sitio, lk$global$sdWD)
+    wd_nivel[falta] <- "dataset"; wd_n[falta] <- 0L
+  }
+  # Garante SD positivo
+  wd_sd[!is.finite(wd_sd) | wd_sd <= 0] <- lk$global$sdWD
+
+  tab %>% mutate(wd = wd, wd_sd = wd_sd, wd_nivel = wd_nivel, wd_n = wd_n)
 }
 
 # Ferez et al. (2015), por indivíduo. SA em m², Ht em m, rho em g/cm³.
@@ -584,6 +639,82 @@ kw_tratamento <- function(pp) {
   out
 }
 
+# Proporção de espécies APC por tratamento (gradiente de dose), conforme o
+# protocolo POP_P&D_MaxiC_v001. T7 é o controle (0% de adensamento).
+APC_PCT <- c(T1 = 10, T2 = 20, T3 = 30, T4 = 40, T5 = 45, T6 = 60, T7 = 0)  # % de espécies APC por tratamento
+
+# GLM por fazenda para uma resposta contínua ≥ 0 (AGB, densidade): Tweedie com
+# ligação log (compound Poisson–Gama, aceita zero e assimetria). Devolve o teste
+# global de tratamento (razão de verossimilhança), o contraste de dose-resposta
+# no gradiente de % APC, as médias marginais (emmeans) e os contrastes par-a-par
+# (Holm). Recorre a Gama(log) se a Tweedie não convergir.
+glm_tratamento <- function(df, resposta, label) {
+  df <- df %>%
+    mutate(tratamento = factor(tratamento),
+           apc = APC_PCT[as.character(tratamento)]) %>%
+    filter(is.finite(.data[[resposta]]), .data[[resposta]] >= 0)
+  f1 <- stats::as.formula(paste(resposta, "~ tratamento"))
+  f0 <- stats::as.formula(paste(resposta, "~ 1"))
+  fa <- stats::as.formula(paste(resposta, "~ apc"))
+
+  ajusta <- function(familia) {
+    m1 <- try(glmmTMB::glmmTMB(f1, family = familia, data = df), silent = TRUE)
+    m0 <- try(glmmTMB::glmmTMB(f0, family = familia, data = df), silent = TRUE)
+    md <- try(glmmTMB::glmmTMB(fa, family = familia, data = df), silent = TRUE)
+    if (any(vapply(list(m1, m0, md), inherits, logical(1), "try-error"))) return(NULL)
+    if (is.na(stats::logLik(m1)) || is.na(stats::logLik(m0))) return(NULL)
+    list(m1 = m1, m0 = m0, md = md)
+  }
+  mm <- ajusta(glmmTMB::tweedie(link = "log")); familia <- "Tweedie(log)"
+  if (is.null(mm)) { mm <- ajusta(stats::Gamma(link = "log")); familia <- "Gama(log)" }
+  if (is.null(mm)) {
+    return(list(resposta = label, familia = "não convergiu", p = NA_real_,
+                chisq = NA_real_, gl = NA_real_, power = NA_real_,
+                dose_coef = NA_real_, dose_p = NA_real_,
+                emmeans = tibble(), pares = tibble(), melhor = NA_character_))
+  }
+  lr <- stats::anova(mm$m0, mm$m1)              # teste global (LRT)
+  ld <- stats::anova(mm$m0, mm$md)              # dose-resposta (LRT)
+  power <- tryCatch(unname(glmmTMB::family_params(mm$m1)), error = function(e) NA_real_)
+  dose_coef <- tryCatch(summary(mm$md)$coefficients$cond["apc", "Estimate"],
+                        error = function(e) NA_real_)
+  emm <- tryCatch(
+    as.data.frame(emmeans::emmeans(mm$m1, "tratamento", type = "response")),
+    error = function(e) NULL
+  )
+  emm_tb <- if (is.null(emm)) tibble() else {
+    rc <- intersect(c("response", "rate", "emmean"), names(emm))[1]
+    lc <- intersect(c("asymp.LCL", "lower.CL"), names(emm))[1]
+    uc <- intersect(c("asymp.UCL", "upper.CL"), names(emm))[1]
+    tibble(tratamento = as.character(emm$tratamento),
+           estimativa = emm[[rc]], ic_inf = emm[[lc]], ic_sup = emm[[uc]])
+  }
+  pares <- tryCatch({
+    pw <- as.data.frame(pairs(emmeans::emmeans(mm$m1, "tratamento", type = "response"),
+                              adjust = "holm"))
+    rc <- intersect(c("ratio", "estimate", "odds.ratio"), names(pw))[1]
+    tibble(contraste = as.character(pw$contrast), razao = pw[[rc]],
+           p_holm = pw[["p.value"]])
+  }, error = function(e) tibble())
+  melhor <- if (nrow(emm_tb)) emm_tb$tratamento[which.max(emm_tb$estimativa)] else NA_character_
+
+  list(
+    resposta = label, familia = familia,
+    p = unname(lr$`Pr(>Chisq)`[2]), chisq = unname(lr$Chisq[2]), gl = unname(lr$`Chi Df`[2]),
+    power = power,
+    dose_coef = dose_coef, dose_p = unname(ld$`Pr(>Chisq)`[2]),
+    emmeans = emm_tb, pares = pares, melhor = melhor
+  )
+}
+
+glm_tratamento_fazenda <- function(pp) {
+  d <- pp %>% mutate(dens_ha = n_plantio / (AREA_PARCELA_M2 / 10000))
+  list(
+    agb = glm_tratamento(d, "agb_plantio_kg", "Biomassa (kg/parcela)"),
+    densidade = glm_tratamento(d, "dens_ha", "Densidade (ind./ha)")
+  )
+}
+
 modelos_tratamento <- function(pp, individuos, resumo) {
   linha <- function(resposta, modelo, estat, gl, p, nota) {
     tibble(resposta = resposta, modelo = modelo, estatistica = estat, gl = gl, p = p, nota = nota)
@@ -717,12 +848,123 @@ analise_talhoes <- function(resumo, individuos) {
 
 # ---- Execução de uma fazenda -------------------------------------------------
 
+# Escreve os campos de biomassa Ferez na camada `parcelas` do GeoPackage de
+# trabalho em capitulo-03/parcelas_<COD>.gpkg (preserva pontos e demais camadas).
+atualizar_gpkg_raiz <- function(raiz, cod, resumo) {
+  gpkg <- file.path(raiz, sprintf("parcelas_%s.gpkg", cod))
+  if (!file.exists(gpkg)) {
+    warning("GeoPackage de trabalho não encontrado: ", gpkg)
+    return(invisible(NULL))
+  }
+  pol <- sf::st_read(gpkg, layer = "parcelas", quiet = TRUE)
+  chave <- if ("parcela" %in% names(pol)) "parcela" else stop("camada parcelas sem coluna parcela")
+  # Remove versões anteriores dos campos Ferez, se existirem, e junta de novo.
+  drop <- intersect(
+    names(pol),
+    c(
+      "agb_ferez_kg", "agb_ferez_mg_ha", "agb_ferez_wd_inf", "agb_ferez_wd_sup",
+      "carbono_ferez_kg", "carbono_ferez_mg_ha", "sobrev_plantio", "tem_inventario"
+    )
+  )
+  if (length(drop) > 0) pol <- pol[, setdiff(names(pol), drop), drop = FALSE]
+  extras <- resumo %>%
+    transmute(
+      parcela,
+      agb_ferez_kg = agb_kg,
+      agb_ferez_mg_ha = agb_mg_ha,
+      agb_ferez_wd_inf = agb_kg_wd_inf,
+      agb_ferez_wd_sup = agb_kg_wd_sup,
+      carbono_ferez_kg = carbono_kg,
+      carbono_ferez_mg_ha = carbono_mg_ha,
+      sobrev_plantio = sobrevivencia,
+      tem_inventario
+    )
+  pol <- pol %>%
+    left_join(extras, by = chave)
+  sf::st_write(pol, gpkg, layer = "parcelas", quiet = TRUE, delete_layer = TRUE)
+  invisible(gpkg)
+}
+
+# Sensibilidade: biomassa só com indivíduos cujo D30 máximo está no domínio
+# amostral de Ferez et al. (2015), 2,2–23,6 cm.
+sensibilidade_dominio_ferez <- function(fustes, individuos, resumo) {
+  d30_ind <- fustes %>%
+    group_by(parcela, id_ind) %>%
+    summarise(
+      d30_max_cm = {
+        v <- d30_cm[is.finite(d30_cm) & d30_cm > 0]
+        if (length(v) == 0) NA_real_ else max(v)
+      },
+      .groups = "drop"
+    )
+  ind <- individuos %>%
+    left_join(d30_ind, by = c("parcela", "id_ind")) %>%
+    mutate(
+      no_dominio_ferez = is.finite(d30_max_cm) &
+        d30_max_cm >= FEREZ_D30_MIN_CM & d30_max_cm <= FEREZ_D30_MAX_CM,
+      abaixo = is.finite(d30_max_cm) & d30_max_cm > 0 & d30_max_cm < FEREZ_D30_MIN_CM,
+      acima = is.finite(d30_max_cm) & d30_max_cm > FEREZ_D30_MAX_CM,
+      agb_dominio_kg = ifelse(no_dominio_ferez & is.finite(agb_kg), agb_kg, 0)
+    )
+
+  n_com_agb <- sum(is.finite(individuos$agb_kg))
+  agb_total <- sum(individuos$agb_kg, na.rm = TRUE)
+  agb_dom <- sum(ind$agb_dominio_kg, na.rm = TRUE)
+
+  por_parcela <- ind %>%
+    group_by(parcela) %>%
+    summarise(
+      n_total = n(),
+      n_dominio = sum(no_dominio_ferez),
+      n_abaixo = sum(abaixo),
+      n_acima = sum(acima),
+      agb_kg = sum(agb_kg, na.rm = TRUE),
+      agb_dominio_kg = sum(agb_dominio_kg, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      agb_mg_ha = agb_kg / 1000 / (AREA_PARCELA_M2 / 10000),
+      agb_dominio_mg_ha = agb_dominio_kg / 1000 / (AREA_PARCELA_M2 / 10000)
+    ) %>%
+    left_join(resumo %>% select(parcela, tratamento, tem_inventario), by = "parcela")
+
+  pp <- por_parcela %>% filter(tem_inventario, !is.na(tratamento))
+  kw <- if (nrow(pp) >= 2 && n_distinct(pp$tratamento) >= 2) {
+    kt <- kruskal.test(agb_dominio_kg ~ tratamento, data = pp)
+    tibble(p = unname(kt$p.value), estatistica = unname(kt$statistic), gl = unname(kt$parameter))
+  } else {
+    tibble(p = NA_real_, estatistica = NA_real_, gl = NA_integer_)
+  }
+
+  list(
+    d30_min = FEREZ_D30_MIN_CM,
+    d30_max = FEREZ_D30_MAX_CM,
+    n_individuos = nrow(ind),
+    n_com_agb = n_com_agb,
+    n_dominio = sum(ind$no_dominio_ferez),
+    n_abaixo = sum(ind$abaixo),
+    n_acima = sum(ind$acima),
+    n_sem_d30 = sum(!is.finite(ind$d30_max_cm)),
+    agb_total_kg = agb_total,
+    agb_dominio_kg = agb_dom,
+    pct_agb_dominio = if (agb_total > 0) agb_dom / agb_total else NA_real_,
+    mediana_mg_ha = median(pp$agb_mg_ha, na.rm = TRUE),
+    mediana_dominio_mg_ha = median(pp$agb_dominio_mg_ha, na.rm = TRUE),
+    kw_dominio = kw,
+    parcelas = por_parcela,
+    individuos = ind %>% select(
+      parcela, id_ind, especie, d30_max_cm, no_dominio_ferez, abaixo, acima,
+      agb_kg, agb_dominio_kg
+    )
+  )
+}
+
 analisar_fazenda <- function(raiz, cod, saida = file.path(raiz, "saida", cod)) {
   dir.create(saida, recursive = TRUE, showWarnings = FALSE)
   bruto <- ler_fazenda(raiz, cod)
   fustes <- bruto$fustes
   individuos <- agregar_individuos(fustes)
-  wd <- densidade_madeira(individuos, cod)
+  wd <- densidade_madeira(individuos, cod, raiz)
   individuos <- calcular_biomassa(individuos, wd)
   inc <- propagar_wd(individuos)
   resumo <- resumir_parcelas(bruto$parcelas, individuos) %>%
@@ -742,6 +984,8 @@ analisar_fazenda <- function(raiz, cod, saida = file.path(raiz, "saida", cod)) {
     mutate(motivo = ifelse(is.finite(d30_cm) & d30_cm > D30_MAX_PLAUSIVEL_CM, "D30 implausível", "D30 ausente")) %>%
     select(codigo_fazenda, parcela, id_ind, especie, d30_cm, dap_cm, altura_m, motivo)
 
+  ferez_dominio <- sensibilidade_dominio_ferez(fustes, individuos, resumo)
+
   pp <- metricas_plantio(individuos, resumo)
   kw <- kw_tratamento(pp)
   at <- list(
@@ -751,6 +995,7 @@ analisar_fazenda <- function(raiz, cod, saida = file.path(raiz, "saida", cod)) {
     um_contra_resto = um_contra_resto(pp),
     kw = kw,
     modelos = modelos_tratamento(pp, individuos, resumo),
+    glm = glm_tratamento_fazenda(pp),
     mde = mde_tratamento(pp),
     robustez = robustez_lider(pp)
   )
@@ -787,10 +1032,34 @@ analisar_fazenda <- function(raiz, cod, saida = file.path(raiz, "saida", cod)) {
   readr::write_csv(at$modelos$tabela, file.path(saida, "tratamentos_modelos.csv"), na = "")
   readr::write_csv(at$mde, file.path(saida, "tratamentos_diferenca_detectavel.csv"), na = "")
   readr::write_csv(at$robustez, file.path(saida, "tratamentos_robustez_lider.csv"), na = "")
+  readr::write_csv(
+    dplyr::bind_rows(
+      at$glm$agb$emmeans %>% dplyr::mutate(resposta = "AGB (kg/parcela)"),
+      at$glm$densidade$emmeans %>% dplyr::mutate(resposta = "Densidade (ind./ha)")
+    ),
+    file.path(saida, "tratamentos_glm_emmeans.csv"), na = ""
+  )
+  readr::write_csv(
+    tibble::tibble(
+      resposta = c(at$glm$agb$resposta, at$glm$densidade$resposta),
+      familia = c(at$glm$agb$familia, at$glm$densidade$familia),
+      p_global = c(at$glm$agb$p, at$glm$densidade$p),
+      dose_coef = c(at$glm$agb$dose_coef, at$glm$densidade$dose_coef),
+      dose_p = c(at$glm$agb$dose_p, at$glm$densidade$dose_p),
+      melhor = c(at$glm$agb$melhor, at$glm$densidade$melhor)
+    ),
+    file.path(saida, "tratamentos_glm_resumo.csv"), na = ""
+  )
   readr::write_csv(d30_suspeito, file.path(saida, "d30_suspeito.csv"), na = "")
+  readr::write_csv(ferez_dominio$parcelas, file.path(saida, "ferez_dominio_parcelas.csv"), na = "")
+  readr::write_csv(ferez_dominio$individuos, file.path(saida, "ferez_dominio_individuos.csv"), na = "")
   gpkg <- file.path(saida, sprintf("parcelas_%s.gpkg", cod))
   if (file.exists(gpkg)) unlink(gpkg)
   sf::st_write(pol, gpkg, layer = "parcelas", quiet = TRUE, delete_dsn = TRUE)
+
+  # Atualiza também o GeoPackage de trabalho em capitulo-03/ (camada parcelas),
+  # sem apagar a camada pontos. Campos Ferez: agb_ferez_kg, agb_ferez_mg_ha, etc.
+  atualizar_gpkg_raiz(raiz, cod, resumo)
 
   res <- list(
     cod = cod, nome = NOMES_FAZENDA[[cod]], arquivos = bruto$arquivos,
@@ -798,7 +1067,8 @@ analisar_fazenda <- function(raiz, cod, saida = file.path(raiz, "saida", cod)) {
     resumo = resumo, especies = resumo_especies(individuos),
     tratamentos = at, kw = at$kw,
     permanova_tratamento = perm_trat, permanova_tratamento_plantio = perm_trat_plantio,
-    talhoes = talhoes, tem_regeneracao = tem_regen, d30_suspeito = d30_suspeito
+    talhoes = talhoes, tem_regeneracao = tem_regen, d30_suspeito = d30_suspeito,
+    ferez_dominio = ferez_dominio
   )
   saveRDS(res, file.path(saida, "resultados.rds"))
   res
@@ -832,7 +1102,7 @@ grafico_mapa <- function(res) {
     geom_sf_text(data = cen, aes(label = rotulo, color = texto_claro), size = 2.2, fontface = "bold", lineheight = 0.9, show.legend = FALSE) +
     scale_color_manual(values = c(`TRUE` = "white", `FALSE` = "black")) +
     scale_fill_viridis_c(
-      option = "cividis", name = "Biomassa (kg/parcela)",
+      option = "viridis", name = "Biomassa (kg/parcela)",
       labels = label_number(decimal.mark = ",", big.mark = "."), na.value = "grey80"
     ) +
     coord_sf(
@@ -875,6 +1145,31 @@ grafico_biomassa <- function(res) {
       panel.spacing.x = unit(0.25, "lines"),
       strip.text = element_text(face = "bold", size = 10)
     )
+}
+
+# Biomassa média por indivíduo (kg/árvore) por espécie. Só espécies com pelo
+# menos n_min indivíduos, para a média não depender de uma única árvore grande.
+grafico_agb_individuo <- function(res, n_min = 5L, n_top = 12L) {
+  top <- res$especies %>%
+    filter(n >= n_min, is.finite(agb_kg), agb_kg > 0) %>%
+    mutate(agb_ind = agb_kg / n) %>%
+    arrange(desc(agb_ind)) %>%
+    slice_head(n = n_top) %>%
+    mutate(especie_nome = factor(especie_nome, levels = rev(especie_nome)))
+  ggplot(top, aes(agb_ind, especie_nome)) +
+    geom_col(fill = "#009E73", width = 0.72) +
+    geom_text(aes(label = formatC(agb_ind, format = "f", digits = 1, decimal.mark = ",")),
+              hjust = -0.15, size = 2.7, color = "#333333") +
+    scale_x_continuous(
+      labels = label_number(decimal.mark = ",", big.mark = "."),
+      expand = expansion(mult = c(0, 0.15))
+    ) +
+    labs(
+      title = NULL,
+      x = "Biomassa por indivíduo (kg/árvore)", y = NULL
+    ) +
+    tema_relatorio() +
+    theme(axis.text.y = element_text(face = "italic"))
 }
 
 grafico_especies <- function(res) {

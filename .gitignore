@@ -1,15 +1,56 @@
-# Quarto / R noise
-**/.quarto/
-**/.Rhistory
-**/.RData
+# OS
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+desktop.ini
+$RECYCLE.BIN/
 
-# SQLite/GeoPackage write-ahead files
+# Editors
+.vscode/
+*.code-workspace
+*~
+*.swp
+*.swo
+.idea/
+
+# Secrets
+.env
+.env.*
+credentials.json
+*.pem
+
+# R
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+
+# Quarto / knitr
+.quarto/
+*_cache/
+*_files/
+*.quarto_ipynb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# SQLite / GeoPackage write-ahead files
 *-shm
 *-wal
 
+# Office lock files
+~$*
+
+# QGIS backups
+*.qgs~
+*.qgz~
+
 # Local datasets (PDFs, spreadsheets, rasters) stay on disk only
 data/
-
-# Windows folder metadata
-desktop.ini
-Thumbs.db

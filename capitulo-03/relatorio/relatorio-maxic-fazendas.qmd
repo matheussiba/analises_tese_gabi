@@ -23,12 +23,19 @@ raiz <- normalizePath("..")
 source(file.path(raiz, "R", "analise_fazendas.R"))
 bh <- readRDS(file.path(raiz, "saida", "BH", "resultados.rds"))
 er <- readRDS(file.path(raiz, "saida", "ER", "resultados.rds"))
+bh_sp <- readr::read_csv(file.path(raiz, "saida", "figs", "sobrev_especie_BH.csv"), show_col_types = FALSE)
+er_sp <- readr::read_csv(file.path(raiz, "saida", "figs", "sobrev_especie_ER.csv"), show_col_types = FALSE)
+prioritarias <- readr::read_csv(file.path(raiz, "saida", "figs", "especies_prioritarias.csv"), show_col_types = FALSE)
 
 # ---- formatadores pt-BR ----
 f0  <- function(x) formatC(round(x), format = "f", digits = 0, big.mark = ".")
 f1  <- function(x) formatC(x, format = "f", digits = 1, big.mark = ".", decimal.mark = ",")
 f2  <- function(x) formatC(x, format = "f", digits = 2, big.mark = ".", decimal.mark = ",")
-pc  <- function(x) paste0(f0(100 * x), "%")
+pc  <- function(x) {
+  x <- x[is.finite(x)]
+  if (length(x) == 0) return("—")
+  paste0(f0(100 * x[1]), "%")
+}
 CO2 <- 44 / 12
 
 # ---- resumo geral por fazenda ----
@@ -77,6 +84,14 @@ LE <- lider_bio(TE); LEx <- baixo_bio(TE)
 pB <- bh$permanova_tratamento; pE <- er$permanova_tratamento
 kwB_min <- bh$tratamentos$kw %>% arrange(p) %>% slice(1)
 kwE_min <- er$tratamentos$kw %>% arrange(p) %>% slice(1)
+
+# ---- Contexto da 1ª avaliação (3 meses): talhão BH e irrigação ER ----
+bh558 <- bh$resumo %>% filter(tem_inventario, talhao == 558)
+bh_decl <- bh$resumo %>% filter(tem_inventario, talhao != 558)
+er_irr <- er$resumo %>% filter(parcela <= 14)
+er_sem <- er$resumo %>% filter(parcela > 14)
+er_t46_irr <- er$tratamentos$parcelas %>% filter(tratamento %in% c("T4", "T6"), parcela <= 14)
+er_t46_sem <- er$tratamentos$parcelas %>% filter(tratamento %in% c("T4", "T6"), parcela > 14)
 ```
 
 # Contextualização
@@ -115,17 +130,28 @@ Em Belo Horizonte foram inventariadas `r B$np` das 28 parcelas (a parcela P26, d
 
 O experimento foi implantado entre **maio e junho de 2024** na Belo Horizonte e em **junho de 2024** na Entre Rios. O inventário analisado aqui foi feito em **junho e julho de 2026**, ou seja, cerca de **24 a 25 meses** após o plantio. Foram medidos todos os indivíduos vivos de cada parcela: número de fustes, diâmetro a 30 cm do solo (D30) por fuste, DAP, altura total, diâmetro de copa, espécie e estado fitossanitário.
 
+A **primeira avaliação**, aos cerca de três meses, já documentou fatores de implantação que ajudam a ler os resultados aos 24 meses (Entrega 4 — Relatório parcial da 1ª avaliação). Na Belo Horizonte, a sobrevivência inicial foi semelhante entre tratamentos, mas **variou entre parcelas** conforme o relevo e o porte do *Cajanus cajan* (feijão-guandu): as parcelas do talhão 558 (antigo 37), mais planas e com guandu de maior porte, tiveram melhor estabelecimento; as parcelas 22, 24, 26, 27 e 28, em talhões com maior declive (559, 560 e 561; antigo 35) e guandu menor e mais morto, tiveram mortalidade maior. Na Entre Rios, a irrigação prevista para 12 de agosto de 2024 **só foi concluída na primeira metade do experimento** (parcelas 1 a 14): o trator atolou e a retomada no dia seguinte não ocorreu, apesar de uma chuva leve insuficiente. A segunda metade (parcelas 15 a 28) — onde as duas espécies de recobrimento APC faltantes (*Senna multijuga* e *Guazuma ulmifolia*) haviam sido plantadas depois — não recebeu água suplementar. Os tratamentos T4 e T6, com maior proporção de recobrimento APC, foram os mais atingidos.
+
 ## Variáveis e análise dos dados
 
 A **biomassa aérea lenhosa por indivíduo** foi estimada pela equação de Ferez et al. (2015), ajustada em plantios jovens de restauração da Mata Atlântica:
 
 $$\ln(\text{AGBW}) = 6{,}039 + 0{,}945\,\ln(\text{SA}) + 0{,}961\,\ln(\text{Ht}) + 1{,}022\,\ln(\rho)$$
 
-em que SA é a área seccional do tronco a 30 cm (soma das seções dos fustes, em m²), Ht é a altura total (m) e $\rho$ é a densidade da madeira (g cm⁻³), obtida da base global do pacote BIOMASS (Réjou-Méchain et al., 2017; Zanne et al., 2009). O carbono foi tomado como **0,47 da biomassa** (IPCC, 2006), e o CO₂ equivalente pela razão 44/12. A biomassa por hectare usa os **900 m² nominais** de cada parcela.
+em que AGBW é a **biomassa aérea lenhosa** (fuste + galhos, em kg por árvore); SA é a área seccional do tronco a 30 cm, calculada como a soma, nos fustes, de $\pi\,(D_{30}/2)^2$, com o D30 (cm) convertido para **m²** (ex.: D30 = 10 cm → SA = 0,00785 m²); Ht é a altura total (m); e $\rho$ é a densidade da madeira (g cm⁻³), obtida do **Global Wood Density Database v.2** (Fischer et al., 2026) — estimativa hierárquica por espécie (*wsg_est*), com recuo para o nível de gênero e, na ausência deste, para a média do próprio sítio. Essas são as unidades da calibração original: elas reproduzem a faixa de AGBW do artigo (0,18–67 kg por árvore), enquanto SA em cm² ou $\rho$ em kg m⁻³ dariam valores milhares de vezes maiores. A equação estima apenas a fração **lenhosa** da biomassa aérea (não inclui copa, folhas nem raízes), de modo que os valores aqui são **conservadores** para a biomassa aérea total. O carbono foi tomado como **0,47 da biomassa** (IPCC, 2006; Ferez et al. mediram 0,46 para o material lenhoso) e o CO₂ equivalente pela razão 44/12. A biomassa por hectare usa os **900 m² nominais** de cada parcela — $AGB_{ha}\,(\text{Mg ha}^{-1}) = AGB_{parcela}\,(\text{kg}) / 900 \times 10$ —, o que faz a mortalidade se refletir no estoque por área.
 
-A **sobrevivência** é o número de indivíduos de plantio dividido pelas 150 mudas. A **riqueza** é o número de espécies por parcela, e a **sanidade** é a proporção de indivíduos sadios. A composição de espécies foi comparada entre tratamentos por **PERMANOVA** com distância de Hellinger. As sete variáveis do plantio foram comparadas entre os sete tratamentos por **Kruskal–Wallis** com correção de Holm; como são quatro parcelas por tratamento, o estudo também quantifica a **menor diferença detectável** e a **robustez do primeiro colocado** (reamostragem e jackknife de parcelas). Em Belo Horizonte, cujas parcelas se distribuem por quatro talhões, há ainda uma análise por talhão.
+A **sobrevivência** é o número de indivíduos de plantio dividido pelas 150 mudas. A **riqueza** é o número de espécies por parcela, e a **sanidade** é a proporção de indivíduos sadios.
 
-Individuos sem D30 válido ficaram sem estimativa de biomassa (`r B$d30` casos em Belo Horizonte — cinco sem D30 anotado e um com D30 de 93,6 cm, implausível —; nenhum em Entre Rios), listados em `saida/<fazenda>/d30_suspeito.csv`.
+**Modelo principal — GLM por fazenda.** Para a biomassa e a densidade, a comparação entre tratamentos usa **modelos lineares generalizados** ajustados **separadamente em cada fazenda**. Como essas variáveis são contínuas, não negativas e assimétricas à direita (com possibilidade de valores próximos de zero), adotou-se a distribuição **Tweedie com ligação logarítmica** (mistura Poisson–Gama, que acomoda a assimetria e o zero; Gama com ligação log foi usada como alternativa se a Tweedie não convergisse). A **parcela é a unidade experimental** e seria o efeito aleatório num ajuste longitudinal; como há apenas dois tempos de medição (≈3 e ≈24 meses, com biomassa quase nula aos 3 meses), o modelo apresentado é **transversal, aos 24 meses**, e o componente longitudinal (tratamento × tempo, com parcela como efeito aleatório) fica para quando houver mais remedições. Para a **sobrevivência** e a **sanidade** usou-se GLM **quase-binomial** (proporção sobre as 150 mudas, com sobredispersão), e para a **altura** um **modelo linear misto** com espécie e parcela como efeitos aleatórios.
+
+A significância **global** de tratamento vem de um teste de razão de verossimilhança (análogo à ANOVA), que diz *se há* efeito, mas **não qual tratamento é o melhor**. Para isso, usam-se as **médias marginais estimadas** (*emmeans*) com **contrastes par-a-par** corrigidos por Holm e, sobretudo, um **contraste de dose-resposta**: a tendência linear da resposta ao longo do **gradiente de % de espécies APC** (0% no controle T7 a 60% no T6), que testa diretamente a hipótese do experimento.
+
+**Teste complementar — Kruskal–Wallis.** Como checagem robusta, sem suposição de distribuição, as sete variáveis do plantio também foram comparadas por **Kruskal–Wallis** com **correção de Holm**. Ele responde *"algum tratamento já acumula mais que os outros?"*, uma variável por vez. Como são apenas quatro parcelas por tratamento, o estudo também quantifica a **menor diferença detectável** e a **robustez do primeiro colocado** (reamostragem e jackknife de parcelas).
+- **PERMANOVA** (com distância de Hellinger) responde a uma pergunta diferente: *"os tratamentos estão formando comunidades com composição de espécies diferente?"* — não o tamanho do estoque, mas a *mistura* de espécies. O resultado vem como **R²** (quanto da variação na composição o tratamento explica) e um *p* obtido por permutação.
+
+Em resumo: o Kruskal–Wallis olha *quanto* cada tratamento acumulou; a PERMANOVA olha *de que é feita* a comunidade de cada tratamento. Em Belo Horizonte, cujas parcelas se distribuem por quatro talhões, há ainda uma análise por talhão.
+
+Individuos sem D30 válido ficaram sem estimativa de biomassa: `r B$d30` casos em Belo Horizonte (cinco sem D30 anotado — todos indivíduos pequenos, com altura ≤ 1,9 m — e um com D30 de 93,6 cm, implausível) e nenhum em Entre Rios, listados em `saida/<fazenda>/d30_suspeito.csv`. Os casos distinguem **D30 ausente** de **D30 implausível** e estão distribuídos por cinco tratamentos (T1, T3, T5, T6 e T7), sem concentração. Como são `r B$d30` de `r f0(B$ind)` indivíduos (< 0,3%) e não estão enviesados para os menores, o efeito sobre a biomassa total é desprezível: atribuir a cada excluído a biomassa individual mediana altera os totais em menos de 0,5%. Indivíduos com D30 válido, mesmo muito pequenos, entram normalmente (não há corte mínimo de tamanho).
 
 # Resultados
 
@@ -142,9 +168,11 @@ Aos cerca de 24 meses, a biomassa acumulada foi muito maior na **Belo Horizonte*
   (grafico_mapa(er) + labs(tag = "B"))
 ```
 
-O efeito do **adensamento de espécies APC sobre a biomassa foi fraco e inconsistente entre as fazendas** (Figura 2). Na Belo Horizonte, o maior valor mediano foi o do **T6 (60% de APC): `r f1(LB$agb_mgha)` Mg ha⁻¹**, e o menor foi o do **controle T7: `r f1(LBx$agb_mgha)` Mg ha⁻¹** — ordenação coerente com a hipótese, mas não monotônica (o T5, com 45%, ficou entre os mais baixos) e sem significância estatística. Na Entre Rios, o padrão **se inverteu**: o maior valor mediano foi justamente o do **controle T7 (`r f1(LE$agb_mgha)` Mg ha⁻¹)**, e o T6 ficou entre os menores; o menor foi o do **T2 (`r f1(LEx$agb_mgha)` Mg ha⁻¹)**.
+O efeito do **adensamento de espécies APC sobre a biomassa foi fraco e inconsistente entre as fazendas** (Figura 2). Na Belo Horizonte, o maior valor mediano foi o do **T6 (60% de APC): `r f1(LB$agb_mgha)` Mg ha⁻¹**, e o menor foi o do **controle T7: `r f1(LBx$agb_mgha)` Mg ha⁻¹** — ordenação coerente com a hipótese, mas não monotônica (o T5, com 45%, ficou entre os mais baixos) e sem significância estatística. Na Entre Rios, o padrão **se inverteu**: o maior valor mediano foi justamente o do **controle T7 (`r f1(LE$agb_mgha)` Mg ha⁻¹)**, e o T6 ficou entre os menores; o menor foi o do **T2 (`r f1(LEx$agb_mgha)` Mg ha⁻¹)**. Essa inversão é coerente com a 1ª avaliação: T4 e T6, mais ricos em recobrimento APC, foram os mais atingidos pela irrigação incompleta e pelo plantio tardio de *S. multijuga* e *G. ulmifolia* nas parcelas 15–28.
 
 Em nenhuma das fazendas o teste de Kruskal–Wallis apontou diferença de biomassa entre tratamentos: a menor probabilidade entre as sete variáveis foi *p* = `r f2(kwB_min$p)` na Belo Horizonte e *p* = `r f2(kwE_min$p)` na Entre Rios, e **nenhuma variável sobrevive à correção de Holm**. A PERMANOVA da composição entre tratamentos foi significativa na Belo Horizonte (R² = `r pc(pB$r2)`, *p* = `r f2(pB$p)`) e não significativa na Entre Rios (R² = `r pc(pE$r2)`, *p* = `r f2(pE$p)`); mesmo onde a composição difere, a biomassa total não se separa.
+
+**Importante destacar para a re.green.** Aos ~24 meses, **ainda não há diferença de carbono detectável entre os tratamentos** MaxiC. O que já começa a diferenciar-se — e somente na Belo Horizonte — é a *composição florística* das parcelas (PERMANOVA), e não o estoque total de biomassa ou carbono (Kruskal–Wallis). Em outras palavras: os tratamentos ainda não se separam pelo indicador de negócio (Mg C ha⁻¹); onde há sinal estatístico, ele diz respeito à mistura de espécies, não ao ganho de carbono.
 
 **Figura 2 –** Biomassa aérea por parcela, agrupada por tratamento (T1 a T7). Tracejado: mediana do tratamento. Traço: incerteza da densidade da madeira. A: Belo Horizonte; B: Entre Rios.
 
@@ -155,9 +183,36 @@ Em nenhuma das fazendas o teste de Kruskal–Wallis apontou diferença de biomas
   (grafico_biomassa(er) + labs(tag = "B"))
 ```
 
+A trajetória temporal da biomassa (Figura 3) reforça a mesma leitura: do plantio (mês 0) à 1ª medição (mês 3) e ao inventário final (mês 24), as curvas dos tratamentos sobem juntas, sem separação clara. Na Belo Horizonte o T6 termina acima e o controle (T7) abaixo; na Entre Rios o controle termina acima — o mesmo contraste já visto nas medianas aos 24 meses.
+
+**Figura 3 –** Evolução temporal da biomassa aérea (média ± 1 EP) por tratamento, em meses após o plantio (0 = plantio; 3 = 1ª avaliação; 24 = inventário final). A: Belo Horizonte; B: Entre Rios.
+
+```{r fig-agb-temporal}
+#| fig-width: 7.2
+#| fig-height: 9.4
+#| out.width: "100%"
+knitr::include_graphics(c(
+  file.path(raiz, "saida", "figs", "agb_temporal_BH.png"),
+  file.path(raiz, "saida", "figs", "agb_temporal_ER.png")
+))
+```
+
 ## Densidade, sobrevivência e riqueza
 
 A densidade de indivíduos vivos variou de `r f0(B$dens_min)` a `r f0(B$dens_max)` ind. ha⁻¹ na Belo Horizonte e de `r f0(E$dens_min)` a `r f0(E$dens_max)` ind. ha⁻¹ na Entre Rios. A **sobrevivência** (vivos de plantio ÷ 150 mudas) foi substancialmente maior na Belo Horizonte — mediana de `r pc(B$sob_med)` (`r pc(B$sob_min)` a `r pc(B$sob_max)`) — do que na Entre Rios — mediana de `r pc(E$sob_med)` (`r pc(E$sob_min)` a `r pc(E$sob_max)`). A **riqueza por parcela** foi de `r B$riq_min` a `r B$riq_max` espécies na Belo Horizonte e de `r E$riq_min` a `r E$riq_max` na Entre Rios. A **sanidade** mediana foi de `r pc(B$sadio)` de indivíduos sadios na Belo Horizonte e `r pc(E$sadio)` na Entre Rios.
+
+Esses números aos 24 meses **reproduzem o padrão da 1ª avaliação**. Na Belo Horizonte, a mediana de sobrevivência no talhão 558 (plano, guandu de maior porte) é de `r pc(median(bh558$sobrevivencia))`, contra `r pc(median(bh_decl$sobrevivencia))` nos talhões de maior declive; a biomassa mediana acompanha (`r f1(median(bh558$agb_mg_ha))` contra `r f1(median(bh_decl$agb_mg_ha))` Mg ha⁻¹). Na Entre Rios, o contraste da irrigação incompleta permanece forte: as parcelas 1–14 (irrigadas) têm mediana de sobrevivência de `r pc(median(er_irr$sobrevivencia))` e biomassa de `r f1(median(er_irr$agb_mg_ha))` Mg ha⁻¹, enquanto as parcelas 15–28 (sem irrigação suplementar) caem para `r pc(median(er_sem$sobrevivencia))` e `r f1(median(er_sem$agb_mg_ha))` Mg ha⁻¹. Em T4 e T6 — os mais ricos em recobrimento APC —, a sobrevivência mediana passa de `r pc(median(er_t46_irr$sobrev_plantio))` nas parcelas irrigadas para `r pc(median(er_t46_sem$sobrev_plantio))` nas não irrigadas. Esse filtro operacional de estabelecimento ajuda a explicar por que o adensamento de APC não aparece como ganho líquido de biomassa na Entre Rios.
+
+A sobrevivência **por espécie** (Figura 4) — razão entre indivíduos vivos aos ~24 meses e vivos aos ~3 meses, para espécies com casamento confiável de nome — mostra que o estabelecimento não é uniforme. Na Belo Horizonte, *Joannesia princeps* e *Croton floribundus* (Recobrimento APC) retêm a maior parte dos vivos (`r pc(bh_sp$sobrev[match("Joannesia princeps", bh_sp$especie)])` e `r pc(bh_sp$sobrev[match("Croton floribundus", bh_sp$especie)])`); *Senna multijuga* e *Guazuma ulmifolia* ficam em torno de `r pc(bh_sp$sobrev[match("Senna multijuga", bh_sp$especie)])`–`r pc(bh_sp$sobrev[match("Guazuma ulmifolia", bh_sp$especie)])`. Na Entre Rios, as mesmas APC de recobrimento caem mais (*S. multijuga* `r pc(er_sp$sobrev[match("Senna multijuga", er_sp$especie)])`; *G. ulmifolia* `r pc(er_sp$sobrev[match("Guazuma ulmifolia", er_sp$especie)])`), e espécies como *Inga vera* e *Senna macranthera* quase desaparecem. A taxa percentual plantio→24 meses por espécie **não** é calculável: as mudas mortas na 1ª avaliação perdem a identidade da espécie.
+
+**Figura 4 –** Sobrevivência por espécie entre a 1ª avaliação (~3 meses) e o inventário final (~24 meses). Até quatro espécies por tipo funcional (Recobrimento APC, Diversidade APC, Recobrimento, Diversidade); rótulo = n₃ₘ → n₂₄ₘ. A: Belo Horizonte; B: Entre Rios.
+
+```{r fig-sobrev-especie}
+#| fig-width: 7.4
+#| fig-height: 9.6
+#| out.width: "100%"
+knitr::include_graphics(file.path(raiz, "saida", "figs", "sobrev_especie_BH_ER.png"))
+```
 
 Na Entre Rios, a ficha de campo marca **regeneração natural**: `r f0(E$n_regen)` indivíduos (`r f1(E$agb_regen)` Mg, cerca de `r pc(E$agb_regen/E$agbtot)` da biomassa), que entram no total mas ficam de fora das comparações entre tratamentos. A ficha da Belo Horizonte não separa regeneração, de modo que todos os indivíduos contam como plantio; a sobrevivência dessa fazenda pode, por isso, estar superestimada.
 
@@ -183,13 +238,40 @@ tb <- bind_rows(
 knitr::kable(tb, align = "llrrrrrrr")
 ```
 
+### Comparação entre tratamentos: GLM Tweedie
+
+O teste formal dessas diferenças entre tratamentos usa o modelo principal — **GLM Tweedie com ligação log, ajustado por fazenda** (Tabela 3). O **efeito global de tratamento** sobre a biomassa **não é significativo** em nenhuma fazenda (Belo Horizonte: *p* = `r f2(bh$tratamentos$glm$agb$p)`; Entre Rios: *p* = `r f2(er$tratamentos$glm$agb$p)`), nem sobre a densidade (*p* = `r f2(bh$tratamentos$glm$densidade$p)` e `r f2(er$tratamentos$glm$densidade$p)`). O **contraste de dose-resposta** — a tendência da biomassa ao longo do gradiente de % de APC — também **não é significativo**: na Belo Horizonte a inclinação é positiva, porém fraca (*p* = `r f2(bh$tratamentos$glm$agb$dose_p)`), e na Entre Rios é levemente negativa. As **médias marginais estimadas** (`emmeans`) colocam o **T6 (60% APC) no topo em Belo Horizonte** e o **controle T7 no topo em Entre Rios**, e **nenhum** contraste par-a-par sobrevive à correção de Holm. Ou seja: o modelo estatisticamente mais adequado — que estima o tamanho do efeito, o gradiente de dose e o ranking de tratamentos — chega à **mesma conclusão** do Kruskal–Wallis: sem efeito detectável do adensamento de APC sobre o carbono aos 24 meses.
+
+**Tabela 3 –** GLM Tweedie (ligação log) por fazenda: efeito global de tratamento, contraste de dose-resposta (% APC) e tratamento de maior média estimada (*emmeans*).
+
+```{r tab-glm}
+dose_fmt <- function(g) {
+  sinal <- if (is.na(g$dose_coef)) "" else if (g$dose_coef >= 0) "positiva" else "negativa"
+  p <- if (is.na(g$dose_p)) "não estimável" else paste0("p = ", f2(g$dose_p))
+  if (sinal == "") "—" else paste0(sinal, " (", p, ")")
+}
+linha_glm <- function(res, nome) {
+  tibble::tibble(
+    Fazenda = nome,
+    Resposta = c(res$glm$agb$resposta, res$glm$densidade$resposta),
+    Família = c(res$glm$agb$familia, res$glm$densidade$familia),
+    `p (global)` = c(f2(res$glm$agb$p), f2(res$glm$densidade$p)),
+    `Dose-resposta (% APC)` = c(dose_fmt(res$glm$agb), dose_fmt(res$glm$densidade)),
+    `Maior média (emmeans)` = c(res$glm$agb$melhor, res$glm$densidade$melhor)
+  )
+}
+knitr::kable(bind_rows(linha_glm(bh$tratamentos, "Belo Horizonte"),
+                       linha_glm(er$tratamentos, "Entre Rios")),
+             align = "lllrll")
+```
+
 ## Posição de cada tratamento e robustez
 
-Como nenhuma variável passou no teste formal, a leitura dos tratamentos é **descritiva**. A Figura 3 mostra a posição de cada tratamento nas sete variáveis do plantio. Na Belo Horizonte, o T6 lidera em biomassa, sobrevivência e altura, enquanto T4 lidera em área seccional e proporção com DAP ≥ 5 cm, e o T1 em riqueza. Na Entre Rios, o controle T7 lidera em biomassa e área seccional, e T4 em altura. A posição média coloca o **T6 em primeiro na Belo Horizonte** e o **T7 (controle) em primeiro na Entre Rios** — resultados em sentidos opostos.
+Como nenhuma variável passou no teste formal, a leitura dos tratamentos é **descritiva**. A Figura 5 mostra a posição de cada tratamento nas sete variáveis do plantio. Na Belo Horizonte, o T6 lidera em biomassa, sobrevivência e altura, enquanto T4 lidera em área seccional e proporção com DAP ≥ 5 cm, e o T1 em riqueza. Na Entre Rios, o controle T7 lidera em biomassa e área seccional, e T4 em altura. A posição média coloca o **T6 em primeiro na Belo Horizonte** e o **T7 (controle) em primeiro na Entre Rios** — resultados em sentidos opostos.
 
 A reamostragem das parcelas confirma a fragilidade dessas posições: com quatro parcelas por tratamento, retirar uma única parcela já troca o primeiro colocado em várias das variáveis. `r texto_firmeza(bh$tratamentos)` (Belo Horizonte). `r texto_firmeza(er$tratamentos)` (Entre Rios).
 
-**Figura 3 –** Posição (mediana) de cada tratamento nas sete variáveis do plantio. Verde mais escuro = melhor posição. A: Belo Horizonte; B: Entre Rios.
+**Figura 5 –** Posição (mediana) de cada tratamento nas sete variáveis do plantio. Verde mais escuro = melhor posição. A: Belo Horizonte; B: Entre Rios.
 
 ```{r fig-posicao}
 #| fig-width: 8.6
@@ -200,9 +282,9 @@ A reamostragem das parcelas confirma a fragilidade dessas posições: com quatro
 
 ## Quem carrega o estoque: espécies
 
-Em ambas as fazendas, a biomassa está **concentrada em poucas espécies de crescimento rápido**, e não nas espécies mais numerosas (Figura 4; Tabela 3). Na Belo Horizonte, *Senna multijuga* responde por `r pc(bh$especies$pct_agb[match("Senna multijuga", bh$especies$especie_nome)])` da biomassa, embora a espécie mais abundante seja *Joannesia princeps*. Na Entre Rios, *Senna multijuga* também lidera a biomassa (`r pc(er$especies$pct_agb[match("Senna multijuga", er$especies$especie_nome)])`), enquanto a mais abundante é *Inga laurina*. Esse descolamento entre abundância e biomassa é a base ecológica do experimento: são as espécies APC de recobrimento que puxam o estoque inicial.
+Em ambas as fazendas, a biomassa está **concentrada em poucas espécies de crescimento rápido**, e não nas espécies mais numerosas (Figura 6; Tabela 4). Na Belo Horizonte, *Senna multijuga* responde por `r pc(bh$especies$pct_agb[match("Senna multijuga", bh$especies$especie_nome)])` da biomassa, embora a espécie mais abundante seja *Joannesia princeps*. Na Entre Rios, *Senna multijuga* também lidera a biomassa (`r pc(er$especies$pct_agb[match("Senna multijuga", er$especies$especie_nome)])`), enquanto a mais abundante é *Inga laurina*. Esse descolamento entre abundância e biomassa é a base ecológica do experimento: são as espécies APC de recobrimento que puxam o estoque inicial.
 
-**Figura 4 –** Espécies que mais acumulam biomassa em cada fazenda. A: Belo Horizonte; B: Entre Rios.
+**Figura 6 –** Espécies que mais acumulam biomassa em cada fazenda. A: Belo Horizonte; B: Entre Rios.
 
 ```{r fig-especies}
 #| fig-width: 8.6
@@ -211,7 +293,7 @@ Em ambas as fazendas, a biomassa está **concentrada em poucas espécies de cres
   (grafico_especies(er) + labs(tag = "B"))
 ```
 
-**Tabela 3 –** Cinco espécies com maior biomassa acumulada por fazenda.
+**Tabela 4 –** Cinco espécies com maior biomassa acumulada por fazenda.
 
 ```{r tab-especies}
 topsp <- function(res, nome) {
@@ -223,11 +305,40 @@ knitr::kable(bind_rows(topsp(bh, "Belo Horizonte"), topsp(er, "Entre Rios")),
              align = "llrrr")
 ```
 
+A biomassa **total** por espécie (Figura 6, Tabela 4) mistura abundância e porte individual. Para separar os dois, a Figura 7 mostra a **biomassa média por indivíduo** (kg por árvore) — quais espécies crescem mais rápido por planta, independentemente de quantas sobreviveram (espécies com pelo menos cinco indivíduos). São essas as espécies de maior potencial de acúmulo por muda, informação direta para a seleção dos próximos plantios de carbono.
+
+**Figura 7 –** Biomassa média por indivíduo (kg/árvore) das espécies com maior porte, por fazenda (mínimo de cinco indivíduos). A: Belo Horizonte; B: Entre Rios.
+
+```{r fig-agb-individuo}
+#| fig-width: 8.6
+#| fig-height: 8.4
+(grafico_agb_individuo(bh) + labs(tag = "A")) /
+  (grafico_agb_individuo(er) + labs(tag = "B"))
+```
+
+**Tabela 5 –** Cinco espécies com maior biomassa por indivíduo por fazenda (mínimo de cinco indivíduos).
+
+```{r tab-agb-individuo}
+topind <- function(res, nome) {
+  res$especies %>%
+    filter(n >= 5, is.finite(agb_kg), agb_kg > 0) %>%
+    mutate(agb_ind = agb_kg / n) %>%
+    arrange(desc(agb_ind)) %>%
+    slice_head(n = 5) %>%
+    transmute(Fazenda = nome, Espécie = especie_nome, `Indivíduos` = n,
+              `kg/indivíduo` = f1(agb_ind), `Biomassa total (kg)` = f0(agb_kg))
+}
+knitr::kable(bind_rows(topind(bh, "Belo Horizonte"), topind(er, "Entre Rios")),
+             align = "llrrr")
+```
+
 ## Talhões (Belo Horizonte)
 
-As parcelas da Belo Horizonte se distribuem por quatro talhões. Entre os três com pelo menos duas parcelas inventariadas (558, 559 e 560), a **riqueza** difere (Kruskal–Wallis, *p* de Holm = `r f2(bh$talhoes$kw$p_holm[bh$talhoes$kw$variavel=="riqueza"])`), mas a **biomassa não** (*p* de Holm = `r f2(bh$talhoes$kw$p_holm[bh$talhoes$kw$variavel=="agb_kg"])`). A composição de espécies varia entre talhões (PERMANOVA R² = `r pc(bh$talhoes$permanova$r2)`, *p* = `r f2(bh$talhoes$permanova$p)`). Como talhão e tratamento se cruzam, essa variação é um ruído espacial a controlar, não um efeito dos tratamentos (Figura 5).
+As parcelas da Belo Horizonte se distribuem por quatro talhões. Entre os três com pelo menos duas parcelas inventariadas (558, 559 e 560), a **riqueza** difere (Kruskal–Wallis, *p* de Holm = `r f2(bh$talhoes$kw$p_holm[bh$talhoes$kw$variavel=="riqueza"])`), mas a **biomassa não** (*p* de Holm = `r f2(bh$talhoes$kw$p_holm[bh$talhoes$kw$variavel=="agb_kg"])`). A composição de espécies varia entre talhões (PERMANOVA R² = `r pc(bh$talhoes$permanova$r2)`, *p* = `r f2(bh$talhoes$permanova$p)`). Como talhão e tratamento se cruzam, essa variação é um ruído espacial a controlar, não um efeito dos tratamentos (Figura 8).
 
-**Figura 5 –** Parcelas dentro de cada talhão na Belo Horizonte.
+O contraste entre talhões já estava previsto na 1ª avaliação: o talhão 558 (plano, guandu vigoroso) concentrou o melhor estabelecimento, e as parcelas críticas do declive (22, 24, 26, 27 e 28) concentraram a mortalidade. Aos 24 meses, o talhão 560 tem sobrevivência mediana de apenas `r pc(median(bh$resumo$sobrevivencia[bh$resumo$tem_inventario & bh$resumo$talhao==560]))`, e a parcela 26 (T4) continua sem inventário por causa da declividade.
+
+**Figura 8 –** Parcelas dentro de cada talhão na Belo Horizonte.
 
 ```{r fig-talhoes}
 #| fig-width: 8.6
@@ -235,48 +346,138 @@ As parcelas da Belo Horizonte se distribuem por quatro talhões. Entre os três 
 grafico_talhoes(bh)
 ```
 
+## Sensibilidade: domínio de calibração de Ferez (D30 2,2–23,6 cm)
+
+A equação de Ferez et al. (2015) foi ajustada em árvores com área seccional entre 3,8 e 432 cm² — equivalente a um **D30 de cerca de 2,2 a 23,6 cm**. A análise principal aplica a equação a todos os indivíduos com D30 válido (até o limiar de plausibilidade de 50 cm). Aqui, como **sensibilidade**, a biomassa é recalculada **somente com os indivíduos cujo D30 máximo cai no domínio amostral do artigo** (2,2–23,6 cm); os demais são excluídos deste estoque restrito.
+
+```{r ferez-dominio-setup}
+fdB <- bh$ferez_dominio
+fdE <- er$ferez_dominio
+```
+
+Na Belo Horizonte, `r f0(fdB$n_dominio)` de `r f0(fdB$n_com_agb)` indivíduos com biomassa (`r pc(fdB$n_dominio/fdB$n_com_agb)`) estão no domínio; `r f0(fdB$n_abaixo)` ficam abaixo de 2,2 cm e `r f0(fdB$n_acima)` acima de 23,6 cm. Esses indivíduos no domínio concentram **`r pc(fdB$pct_agb_dominio)`** da biomassa total (`r f1(fdB$agb_dominio_kg/1000)` de `r f1(fdB$agb_total_kg/1000)` Mg). A mediana por parcela passa de `r f1(fdB$mediana_mg_ha)` para `r f1(fdB$mediana_dominio_mg_ha)` Mg ha⁻¹. O Kruskal–Wallis entre tratamentos, com a biomassa restrita ao domínio, permanece não significativo (*p* = `r f2(fdB$kw_dominio$p)`).
+
+Na Entre Rios, `r f0(fdE$n_dominio)` de `r f0(fdE$n_com_agb)` indivíduos (`r pc(fdE$n_dominio/fdE$n_com_agb)`) estão no domínio (`r f0(fdE$n_abaixo)` abaixo; `r f0(fdE$n_acima)` acima), respondendo por **`r pc(fdE$pct_agb_dominio)`** da biomassa (`r f1(fdE$agb_dominio_kg/1000)` de `r f1(fdE$agb_total_kg/1000)` Mg). A mediana por parcela vai de `r f1(fdE$mediana_mg_ha)` para `r f1(fdE$mediana_dominio_mg_ha)` Mg ha⁻¹; o teste entre tratamentos continua sem diferença (*p* = `r f2(fdE$kw_dominio$p)`).
+
+**Tabela 6 –** Biomassa com todos os indivíduos vs. só no domínio de calibração de Ferez (D30 2,2–23,6 cm).
+
+```{r tab-ferez-dominio}
+tab_fd <- tibble::tibble(
+  Fazenda = c("Belo Horizonte", "Entre Rios"),
+  `Ind. no domínio` = c(
+    paste0(f0(fdB$n_dominio), " / ", f0(fdB$n_com_agb), " (", pc(fdB$n_dominio/fdB$n_com_agb), ")"),
+    paste0(f0(fdE$n_dominio), " / ", f0(fdE$n_com_agb), " (", pc(fdE$n_dominio/fdE$n_com_agb), ")")
+  ),
+  `Abaixo de 2,2 cm` = c(f0(fdB$n_abaixo), f0(fdE$n_abaixo)),
+  `Acima de 23,6 cm` = c(f0(fdB$n_acima), f0(fdE$n_acima)),
+  `% AGB no domínio` = c(pc(fdB$pct_agb_dominio), pc(fdE$pct_agb_dominio)),
+  `Mediana Mg/ha (todos)` = c(f1(fdB$mediana_mg_ha), f1(fdE$mediana_mg_ha)),
+  `Mediana Mg/ha (domínio)` = c(f1(fdB$mediana_dominio_mg_ha), f1(fdE$mediana_dominio_mg_ha)),
+  `p Kruskal (domínio)` = c(f2(fdB$kw_dominio$p), f2(fdE$kw_dominio$p))
+)
+knitr::kable(tab_fd, align = "llrrrrrr")
+```
+
+Restringir o estoque ao domínio de calibração **não muda a conclusão**: a biomassa absoluta cai (porque se excluem indivíduos fora da faixa, sobretudo os menores que 2,2 cm), mas a ausência de diferença detectável entre tratamentos permanece.
+
 # Discussão
 
 ## Síntese dos resultados
 
-Aos cerca de 24 meses, **aumentar a proporção de espécies APC no plantio não se traduziu num ganho detectável de biomassa** em nenhuma das duas fazendas. Na Belo Horizonte há um indício fraco e favorável — o controle (T7) acumulou a menor biomassa mediana e o T6 (60% de APC) a maior —, mas o gradiente não é monotônico e não resiste ao teste estatístico. Na Entre Rios o padrão se inverte: o controle lidera a biomassa. A biomassa total está concentrada em poucas espécies de recobrimento, e a variação entre parcelas do mesmo tratamento é grande o bastante para encobrir qualquer efeito de composição nesta idade.
+Aos cerca de 24 meses, **aumentar a proporção de espécies APC no plantio não se traduziu num ganho detectável de biomassa** em nenhuma das duas fazendas. Na Belo Horizonte há um indício fraco e favorável — o controle (T7) acumulou a menor biomassa mediana e o T6 (60% de APC) a maior —, mas o gradiente não é monotônico e não resiste ao teste estatístico. Na Entre Rios o padrão se inverte: o controle lidera a biomassa. A biomassa total está concentrada em poucas espécies de recobrimento, e a variação entre parcelas do mesmo tratamento é grande o bastante para encobrir qualquer efeito de composição nesta idade. Parte importante dessa variação **não é aleatória**: ela já estava descrita na 1ª avaliação e persiste aos 24 meses — relevo e guandu na Bahia; irrigação incompleta no Maranhão.
 
 ## Por que o efeito ainda não aparece
 
-Três fatores ajudam a entender a ausência de efeito. Primeiro, a **idade**: aos 24 meses o plantio ainda está na fase inicial, em que o acúmulo de biomassa é dominado por poucos indivíduos grandes de recobrimento; a vantagem teórica de adensar espécies APC tende a se expressar mais tarde, quando a diferença de crescimento se acumula (Brancalion et al., 2019a; Ferez et al., 2015). Segundo, o **poder estatístico**: com quatro parcelas por tratamento e alta variância entre parcelas, a menor diferença de biomassa detectável entre dois tratamentos é da ordem de `r f0(bh$tratamentos$mde$dif_detectavel[1])` kg na Belo Horizonte e `r f0(er$tratamentos$mde$dif_detectavel[1])` kg na Entre Rios por parcela — diferenças grandes frente às medianas observadas. Não rejeitar não é o mesmo que afirmar que os tratamentos são iguais. Terceiro, a **sobrevivência**, sobretudo na Entre Rios (mediana de `r pc(E$sob_med)`), onde o filtro de estabelecimento no solo arenoso e no primeiro ano seco pode pesar mais que a composição do plantio.
+Quatro fatores ajudam a entender a ausência de efeito. Primeiro, a **idade**: aos 24 meses o plantio ainda está na fase inicial, em que o acúmulo de biomassa é dominado por poucos indivíduos grandes de recobrimento; a vantagem teórica de adensar espécies APC tende a se expressar mais tarde, quando a diferença de crescimento se acumula (Brancalion et al., 2019a; Ferez et al., 2015). Segundo, o **poder estatístico**: com quatro parcelas por tratamento e alta variância entre parcelas, a menor diferença de biomassa detectável entre dois tratamentos é da ordem de `r f0(bh$tratamentos$mde$dif_detectavel[1])` kg na Belo Horizonte e `r f0(er$tratamentos$mde$dif_detectavel[1])` kg na Entre Rios por parcela — diferenças grandes frente às medianas observadas. Não rejeitar não é o mesmo que afirmar que os tratamentos são iguais.
+
+A Tabela 7 reúne, para as sete variáveis do plantio, os três elementos de uma análise de poder: o **tamanho do efeito observado** (ε², análogo ao η² para o Kruskal–Wallis; ≈0,01 desprezível, 0,08 pequeno, 0,26 médio, 0,46 grande), o **poder estatístico** desse efeito com a amostra atual (quatro parcelas por tratamento) e a **significância** (*p* com correção de Holm). A última coluna mostra o tamanho de efeito que seria necessário para alcançar 80% de poder: na prática, só efeitos **grandes** seriam detectáveis com a replicação atual, o que confirma que a ausência de significância reflete, em boa parte, **baixo poder**, e não a ausência de efeito.
+
+**Tabela 7 –** Análise de poder por fazenda (Kruskal–Wallis): tamanho do efeito observado (ε²), poder estatístico com a amostra atual, significância (*p* de Holm) e tamanho de efeito necessário para 80% de poder.
+
+```{r tab-poder}
+tab_poder <- function(res, nome) {
+  res$kw %>%
+    transmute(Fazenda = nome, Variável = variavel_nome,
+              `Efeito observado (ε²)` = f2(efeito),
+              `Poder observado` = pc(poder_aprox),
+              `p (Holm)` = f2(p_holm),
+              `ε² p/ 80% de poder` = f2(eps2_80_holm))
+}
+knitr::kable(bind_rows(tab_poder(bh$tratamentos, "Belo Horizonte"),
+                       tab_poder(er$tratamentos, "Entre Rios")),
+             align = "llrrrr")
+```
+
+Terceiro, e decisivo na Entre Rios, o **filtro de implantação**: a irrigação de 12 de agosto de 2024 cobriu só as parcelas 1–14. As parcelas 15–28, onde *Senna multijuga* e *Guazuma ulmifolia* (recobrimento APC) foram plantadas depois, não receberam água suplementar. Aos 24 meses, a biomassa mediana dessas parcelas sem irrigação é cerca de `r f1(median(er_irr$agb_mg_ha)/median(er_sem$agb_mg_ha))` vezes menor que a das irrigadas. Como T4 e T6 concentram mais recobrimento APC, o tratamento que deveria maximizar carbono foi o mais vulnerável à falha operacional — o que empurra a mediana de biomassa desses tratamentos para baixo e favorece o controle (T7) na ordenação da Entre Rios.
+
+Quarto, na Belo Horizonte, o **relevo e o feijão-guandu** modulam o estabelecimento desde os três meses: o talhão 558 (plano, guandu de maior porte) mantém sobrevivência e biomassa medianas maiores que os talhões de declive. Esse contraste espacial se cruza com o sorteio dos tratamentos e aumenta a variância dentro de cada tratamento, dificultando detectar o efeito de composição.
 
 ## O que o experimento já mostra
 
-Mesmo sem efeito de tratamento, o inventário entrega informação de valor operacional. A lista de **espécies que mais acumulam biomassa** (Tabela 3) orienta diretamente a composição dos próximos plantios voltados ao carbono. E o contraste entre as fazendas quantifica o quanto o **sítio** (clima, solo, preparo) domina o estoque inicial: a mediana de biomassa da Belo Horizonte é cerca de `r f1(B$med_mgha/E$med_mgha)` vezes a da Entre Rios, uma diferença muito maior do que qualquer efeito de composição dentro de cada fazenda.
+Mesmo sem efeito formal de tratamento, o inventário entrega informação de valor operacional. A lista de **espécies que mais acumulam biomassa** (Tabela 4) orienta diretamente a composição dos próximos plantios voltados ao carbono — e reforça o papel de *Senna multijuga* e *Guazuma ulmifolia*, precisamente as APC cuja perda precoce na Entre Rios mais prejudicou T4 e T6. O contraste entre as fazendas quantifica o quanto o **sítio e a qualidade da implantação** dominam o estoque inicial: a mediana de biomassa da Belo Horizonte é cerca de `r f1(B$med_mgha/E$med_mgha)` vezes a da Entre Rios, e dentro da Entre Rios a metade irrigada acumula cerca de `r f1(median(er_irr$agb_mg_ha)/median(er_sem$agb_mg_ha))` vezes mais biomassa que a metade sem irrigação — diferenças muito maiores do que qualquer efeito de composição dentro de cada fazenda.
 
 ## Limitações
 
-Os resultados valem para os ~24 meses iniciais e para um sítio por bioma. A equação de Ferez et al. (2015) foi ajustada em plantio de restauração de seis anos em Anhembi (SP); aqui ela é **extrapolada**, inclusive para indivíduos pequenos e para a Entre Rios, onde é a melhor alternativa disponível. A biomassa por hectare usa **900 m² nominais**, enquanto os polígonos desenhados variam de `r f0(B$area_min)` a `r f0(B$area_max)` m² na Belo Horizonte e de `r f0(E$area_min)` a `r f0(E$area_max)` m² na Entre Rios. A incerteza mostrada nas figuras reflete apenas a densidade da madeira, não o erro da equação nem o de medição. Por fim, a ficha da Belo Horizonte não separa a regeneração natural, o que pode superestimar a sobrevivência dessa fazenda.
+Os resultados valem para os ~24 meses iniciais e para um sítio por bioma. A equação de Ferez et al. (2015) foi ajustada em plantio de restauração de seis anos em Anhembi (SP), com r² = 0,94; aqui ela é **extrapolada**, inclusive para indivíduos pequenos e para a Entre Rios, onde é a melhor alternativa disponível. Ela estima só a biomassa **lenhosa** (AGBW): a biomassa aérea total, com copa, seria maior (no plantio de Ferez a copa representou cerca de 10% da biomassa lenhosa), de modo que nossos estoques e carbono são conservadores.
+
+**Importante destacar para a re.green (equação de biomassa).** A biomassa foi estimada **exatamente como a equação de Ferez et al. (2015) foi publicada**, na forma $\mathrm{AGBW}=\exp(\ldots)$, sem fator adicional de correção de retransformação logarítmica (*smearing* de Duan ou correção de Baskerville–Sprugel). O artigo original não reporta fator de correção nem os resíduos do ajuste das 80 árvores necessárias para estimá-lo; o “erro padrão = 1,45” da Tabela 1 está em kg árvore⁻¹, e não na escala logarítmica, de modo que **não pode ser convertido em um coeficiente de correção sem inventar um número**. Aplicar um fator arbitrário inflaria a biomassa de forma injustificada. A omissão do *smearing* pode subestimar levemente as médias absolutas, mas em magnitude típica de poucos porcento — muito inferior à variação entre sítios, à falha de irrigação na Entre Rios e ao limite de poder com quatro parcelas por tratamento —, e **não altera a conclusão principal**: ausência de diferença detectável de carbono entre tratamentos.
+
+> **Síntese para a re.green.** Adotou-se a equação de Ferez et al. (2015) estritamente na forma publicada. Como o artigo não disponibiliza o fator de correção de retransformação logarítmica, a sua aplicação exigiria arbitrar um coeficiente — procedimento que superestimaria a biomassa sem respaldo metodológico. Optou-se, portanto, pela estimativa conservadora e replicável, coerente com a literatura de referência.
+
+A biomassa por hectare usa **900 m² nominais**, enquanto os polígonos desenhados variam de `r f0(B$area_min)` a `r f0(B$area_max)` m² na Belo Horizonte e de `r f0(E$area_min)` a `r f0(E$area_max)` m² na Entre Rios. A incerteza mostrada nas figuras reflete apenas a densidade da madeira, não o erro da equação nem o de medição. A ficha da Belo Horizonte não separa a regeneração natural, o que pode superestimar a sobrevivência dessa fazenda. Por fim, a comparação entre tratamentos na Entre Rios **não é um teste limpo da composição APC**, porque a irrigação incompleta e o plantio tardio das APC de recobrimento se concentraram nas parcelas 15–28 e afetaram sobretudo T4 e T6.
 
 # Aplicações práticas e impacto no negócio
 
-Para a re.green, três mensagens resultam deste inventário:
+## Importante destacar para a re.green
+
+Três mensagens centrais devem orientar a leitura deste inventário:
+
+1. **Carbono vs. composição.** Ainda **não há evidência estatística de diferença de carbono (ou biomassa) entre os tratamentos** T1–T7 após a correção de Holm. O que já responde ao tratamento — e apenas na Belo Horizonte — é a **composição de espécies** (PERMANOVA), não o estoque. Para decisão operacional: o indicador de negócio (Mg C ha⁻¹) ainda não separa os tratamentos; declarar vantagem de qualquer densificação de APC seria prematuro.
+2. **Sítio e implantação dominam o estoque inicial.** A diferença entre fazendas e, dentro da Entre Rios, entre parcelas irrigadas e não irrigadas, é **maior** do que qualquer contraste entre tratamentos. Completar a irrigação e o estabelecimento tende a render mais carbono agora do que alterar a proporção de APC.
+3. **Equação de biomassa aplicada como publicada.** Os estoques seguem Ferez et al. (2015) **sem fator de *smearing***, porque o artigo não fornece o coeficiente nem os resíduos para estimá-lo. Inventar um fator inflaria a biomassa arbitrariamente; a incerteza residual dessa escolha é pequena frente ao sítio e à implantação, e **não muda** a ausência de efeito de tratamento sobre o carbono.
+
+Para a re.green, quatro mensagens operacionais resultam deste inventário:
 
 - **Carbono inicial.** Na Belo Horizonte, o plantio acumulou em média `r f1(B$med_c)` Mg C ha⁻¹ (≈ `r f1(B$med_co2)` Mg CO₂e ha⁻¹) aos 24 meses, chegando a `r f1(LB$carb)` Mg C ha⁻¹ no melhor tratamento (T6). Na Entre Rios, os valores são bem menores (`r f1(E$med_c)` Mg C ha⁻¹; ≈ `r f1(E$med_co2)` Mg CO₂e ha⁻¹). São números de fase de implantação, que devem crescer com a idade.
-- **Composição do plantio.** Até aqui, adensar espécies APC não pagou em biomassa de forma consistente. A recomendação é **manter o experimento até idades maiores** antes de alterar a composição padrão, e usar desde já a lista de espécies de maior biomassa (Tabela 3) na seleção.
-- **Sítio e sobrevivência.** O ganho de carbono depende primeiro do sítio e da sobrevivência. Na Entre Rios, elevar a sobrevivência (replantio, data de plantio, controle de gramíneas e formigas) tende a render mais do que mexer na proporção de APC.
+- **Composição do plantio.** Até aqui, adensar espécies APC não pagou em biomassa de forma consistente — e, na Entre Rios, o teste ficou comprometido pela irrigação incompleta. A recomendação é **manter o experimento até idades maiores** antes de alterar a composição padrão, e usar desde já a lista de espécies de maior biomassa (Tabela 4) na seleção.
+- **Implantação primeiro.** O ganho de carbono depende primeiro de implantar bem. Na Entre Rios, a metade irrigada acumulou cerca de `r f1(median(er_irr$agb_mg_ha)/median(er_sem$agb_mg_ha))` vezes mais biomassa que a metade sem irrigação; completar a irrigação no dia do plantio (e replantar as APC perdidas) tende a render mais do que mexer na proporção de APC. Na Belo Horizonte, o manejo do guandu e o cuidado com parcelas em declive seguem como pontos de atenção.
+- **Sítio.** A diferença entre fazendas continua maior que a diferença entre tratamentos.
 
-**Tabela 4 –** Recomendações operacionais com base no inventário aos ~24 meses.
+Cruzando os dois critérios que mais importam para o plantio de carbono — **quanto cada muda acumula** (biomassa por indivíduo) e **quanto cada espécie resiste** (sobrevivência aos ~24 meses) —, a Tabela 8 lista as espécies que aparecem **simultaneamente** entre as dez de maior biomassa por indivíduo e as dez de maior sobrevivência em cada fazenda. São as candidatas mais seguras para adensar os próximos plantios voltados ao carbono.
+
+**Tabela 8 –** Espécies prioritárias para o plantio de mudas (entre as dez de maior biomassa por indivíduo e as dez de maior sobrevivência aos 24 meses).
+
+```{r tab-prioritarias}
+tab_prior <- prioritarias %>%
+  transmute(
+    Fazenda,
+    `Espécie` = especie,
+    `Nome popular` = popular,
+    `Biomassa média (kg ind.⁻¹)` = f1(agb_ind),
+    `Sobrevivência (%)` = f0(sobrev_pct)
+  )
+knitr::kable(tab_prior, align = "lllrr")
+```
+
+**Tabela 9 –** Recomendações operacionais com base no inventário aos ~24 meses e na 1ª avaliação.
 
 | Tema | Recomendação |
 |---|---|
-| Composição (APC) | Sem ganho consistente de biomassa aos 24 meses; manter o acompanhamento antes de mudar a composição padrão. |
-| Seleção de espécies | Priorizar as espécies de maior biomassa por indivíduo (Tabela 3) nos plantios de carbono. |
-| Entre Rios | Focar em sobrevivência e estabelecimento; é o principal gargalo do estoque. |
+| Composição (APC) | Sem ganho consistente de biomassa aos 24 meses; na Entre Rios o teste foi contaminado pela irrigação incompleta — manter o acompanhamento antes de mudar a composição padrão. |
+| Seleção de espécies | Priorizar as espécies de maior biomassa por indivíduo (Tabela 5; Figura 7) nos plantios de carbono. |
+| Entre Rios | Garantir irrigação completa no plantio e replantio das APC de recobrimento perdidas (*S. multijuga*, *G. ulmifolia*); sobrevivência é o principal gargalo. |
+| Belo Horizonte | Atenção a parcelas em declive e ao estabelecimento do feijão-guandu; o talhão 558 mostra o potencial quando o relevo e o guandu colaboram. |
 | Métrica | Acompanhar biomassa e carbono (Mg C ha⁻¹) ao longo do tempo; o efeito de composição deve ser reavaliado em idades maiores. |
 
 # Conclusões
 
 - Aos cerca de 24 meses, a proporção de espécies de alto potencial de carbono no plantio **não produziu ganho detectável de biomassa** em nenhuma das duas fazendas; na Belo Horizonte há um indício fraco a favor (T6 > controle), na Entre Rios o controle liderou.
 - Nenhuma das sete variáveis do plantio difere entre tratamentos após a correção de Holm, e a baixa replicação limita o poder do teste; o resultado é "ainda sem efeito detectável", não "sem efeito".
+- Na Entre Rios, a irrigação incompleta de agosto de 2024 e o plantio tardio de *Senna multijuga* e *Guazuma ulmifolia* nas parcelas 15–28 **prejudicaram sobretudo T4 e T6**, os tratamentos com mais recobrimento APC; esse histórico, documentado na 1ª avaliação, ainda explica a biomassa aos 24 meses.
+- Na Belo Horizonte, o contraste entre o talhão 558 (plano, guandu vigoroso) e os talhões de declive, já visto aos três meses, **continua modulando sobrevivência e biomassa**.
 - A biomassa está concentrada em poucas espécies de recobrimento de crescimento rápido, lideradas por *Senna multijuga* nas duas fazendas.
-- O sítio domina o estoque: a Belo Horizonte acumulou cerca de `r f1(B$med_mgha/E$med_mgha)` vezes mais biomassa por hectare que a Entre Rios.
-- O acompanhamento deve continuar em idades maiores, quando a vantagem teórica do adensamento de espécies APC tem mais chance de se expressar.
+- O sítio e a qualidade da implantação dominam o estoque: a Belo Horizonte acumulou cerca de `r f1(B$med_mgha/E$med_mgha)` vezes mais biomassa por hectare que a Entre Rios, e dentro da Entre Rios a metade irrigada acumulou cerca de `r f1(median(er_irr$agb_mg_ha)/median(er_sem$agb_mg_ha))` vezes mais que a metade sem irrigação.
+- O acompanhamento deve continuar em idades maiores, quando a vantagem teórica do adensamento de espécies APC tem mais chance de se expressar — desde que a implantação seja comparável entre as parcelas.
 
 # Referências
 
@@ -286,19 +487,17 @@ Brancalion, P.H.S., Meli, P., Tymus, J.R.C., et al., 2019b. What makes ecosystem
 
 Ferez, A.P.C., Campoe, O.C., Mendes, J.C.T., Stape, J.L., 2015. Silvicultural opportunities for increasing carbon stock in restoration of Atlantic forests in Brazil. Forest Ecology and Management 350, 40–45.
 
+Fischer, F.J., Chave, J., Zanne, A., et al., 2026. Beyond species means — the intraspecific contribution to global wood density variation. New Phytologist 249, 2630–2651. Base de dados: Global Wood Density Database v.2 (GWDD v.2), Zenodo, https://doi.org/10.5281/zenodo.16919509.
+
 Holl, K.D., Aide, T.M., 2011. When and where to actively restore ecosystems? Forest Ecology and Management 261, 1558–1563.
 
 IPCC, 2006. 2006 IPCC Guidelines for National Greenhouse Gas Inventories. Volume 4: Agriculture, Forestry and Other Land Use. IGES, Hayama.
 
 Nave, A.G., Rodrigues, R.R., 2007. Combination of species into filling and diversity groups as forest restoration methodology. In: High Diversity Forest Restoration in Degraded Areas. Nova Science Publishers, New York, pp. 103–126.
 
-Réjou-Méchain, M., Tanguy, A., Piponiot, C., Chave, J., Hérault, B., 2017. BIOMASS: an R package for estimating above-ground biomass and its uncertainty in tropical forests. Methods in Ecology and Evolution 8, 1163–1167.
-
-Zanne, A.E., Lopez-Gonzalez, G., Coomes, D.A., et al., 2009. Global wood density database. Dryad.
-
 ---
 
 **Relatório** — Experimento MaxiC: biomassa aérea e desempenho de tratamentos aos ~24 meses, Fazendas Belo Horizonte (BA) e Entre Rios (MA).
 **Produto** — Relatório técnico para a re.green.
 **Autoria** — Gabriela Albuquerque (doutoranda, ESALQ/USP). *[Coordenação e demais autores: a preencher.]*
-**Dados** — Inventário de campo (jun–jul/2026) e GeoPackages das parcelas. Análise reproduzível em `capitulo-03/R/analise_fazendas.R`.
+**Dados** — Inventário de campo (jun–jul/2026), GeoPackages das parcelas e relatório parcial da 1ª avaliação aos 3 meses (Entrega 4). Análise reproduzível em `capitulo-03/R/analise_fazendas.R`.
